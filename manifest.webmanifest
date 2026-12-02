@@ -1,0 +1,16 @@
+{
+  "name": "Hold'em Drill Room",
+  "short_name": "Drill Room",
+  "description": "Off-table Hold'em study drills with a history of your mistakes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eaefec",
+  "theme_color": "#1c5b47",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

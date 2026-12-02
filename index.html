@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hold'em Drill Room</title>
+<meta name="theme-color" content="#1c5b47">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Drill Room">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one centered study column; a felt "table" panel holds each spot, answers sit under it like action buttons. */
+:root {
+  --bg: #eaefec;
+  --surface: #ffffff;
+  --ink: #15201b;
+  --muted: #56665e;
+  --line: #d2dcd6;
+  --felt: #1c5b47;
+  --felt-deep: #154536;
+  --felt-ink: #e9f3ed;
+  --brass: #a87a22;
+  --brass-ink: #1b1408;
+  --good: #1d8048;
+  --good-bg: #e2f3e8;
+  --bad: #b9372b;
+  --bad-bg: #f8e4e1;
+  --range: #2a7a5f;
+  --range-ink: #ffffff;
+  --cell: #f2f5f3;
+  --cell-ink: #6b7a73;
+  /* Card faces stay white in both themes, four-color deck like most online rooms */
+  --card-face: #fbfbf7;
+  --card-edge: #c9cfcb;
+  --s-spade: #1b1d1c;
+  --s-heart: #c42f27;
+  --s-diamond: #1f5fc4;
+  --s-club: #1c7d43;
+  --f-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1412; --surface: #161f1b; --ink: #e4ece8; --muted: #93a49b; --line: #28352f;
+    --felt: #1d6550; --felt-deep: #134636; --felt-ink: #e9f3ed; --brass: #d6aa52;
+    --good: #46c27d; --good-bg: #173226; --bad: #ef7a6c; --bad-bg: #3a1d1a;
+    --range: #2f8d6c; --range-ink: #ffffff; --cell: #1d2924; --cell-ink: #7f9088;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1412; --surface: #161f1b; --ink: #e4ece8; --muted: #93a49b; --line: #28352f;
+  --felt: #1d6550; --felt-deep: #134636; --felt-ink: #e9f3ed; --brass: #d6aa52;
+  --good: #46c27d; --good-bg: #173226; --bad: #ef7a6c; --bad-bg: #3a1d1a;
+  --range: #2f8d6c; --range-ink: #ffffff; --cell: #1d2924; --cell-ink: #7f9088;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: max(20px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(40px, env(safe-area-inset-bottom, 0px));
+}
+.wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(26px, 5vw, 34px); letter-spacing: -0.02em; margin: 0; line-height: 1.1; text-wrap: balance; }
+h1 span { color: var(--brass); }
+.sub { color: var(--muted); font-size: 13px; margin: 0; }
+
+.tabs { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; }
+.tabs button { font: 600 14px/1.2 var(--f-body); color: var(--muted); background: transparent; border: 0; border-radius: 9px; padding: 11px 6px; cursor: pointer; }
+.tabs button small { display: block; font-weight: 400; font-size: 11px; margin-top: 2px; }
+.tabs button[aria-selected="true"] { background: var(--felt); color: var(--felt-ink); }
+.tabs button[aria-selected="true"] small { color: var(--felt-ink); opacity: .8; }
+@media (max-width: 540px) { .tabs button { font-size: 13px; padding: 10px 2px; } .tabs button small { display: none; } }
+.seat.raiser { opacity: 1; border-color: var(--brass); }
+.grid div.tb { background: var(--brass); color: var(--brass-ink); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+
+.stats { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; font-size: 13px; color: var(--muted); }
+.stats b { font-family: var(--f-mono); font-weight: 600; color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
+.stats .spacer { flex: 1; }
+.linkbtn { background: none; border: 0; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; padding: 4px; }
+
+.table {
+  background: radial-gradient(120% 90% at 50% 30%, var(--felt) 0%, var(--felt-deep) 100%);
+  color: var(--felt-ink); border-radius: 28px; padding: 22px 18px 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+  box-shadow: inset 0 0 0 6px rgba(0,0,0,.14);
+}
+.eyebrow { font: 600 11px/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; opacity: .78; }
+.prompt { font-family: var(--f-display); font-weight: 700; font-size: clamp(19px, 3.6vw, 23px); line-height: 1.25; margin: 0; text-wrap: balance; max-width: 34ch; }
+.cards { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.card {
+  width: 50px; height: 70px; border-radius: 7px; background: var(--card-face); border: 1px solid var(--card-edge);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+  box-shadow: 0 2px 6px rgba(0,0,0,.25); font-family: var(--f-display); font-weight: 800;
+}
+.card .r { font-size: 24px; }
+.card .s { font-size: 20px; margin-top: 3px; }
+.card.big { width: 60px; height: 84px; }
+.card.big .r { font-size: 29px; }
+.card.mini { width: 30px; height: 42px; border-radius: 5px; box-shadow: none; }
+.card.mini .r { font-size: 14px; } .card.mini .s { font-size: 12px; margin-top: 1px; }
+.suit-s { color: var(--s-spade); } .suit-h { color: var(--s-heart); } .suit-d { color: var(--s-diamond); } .suit-c { color: var(--s-club); }
+.potline { display: flex; gap: 10px 20px; flex-wrap: wrap; justify-content: center; font-family: var(--f-mono); font-size: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 7px; }
+.chip::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--brass); box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
+.seats { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.seat { font: 600 12px/1 var(--f-mono); padding: 6px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); opacity: .55; }
+.seat.hero { background: var(--brass); color: #1b1408; border-color: transparent; opacity: 1; }
+.seat.folded { text-decoration: line-through; }
+
+.answers { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.answers button {
+  font: 600 17px/1.2 var(--f-body); padding: 16px 12px; border-radius: 12px; cursor: pointer;
+  background: var(--surface); color: var(--ink); border: 1.5px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.answers button:hover:not(:disabled) { border-color: var(--felt); }
+.answers button:disabled { cursor: default; }
+.answers button.right { background: var(--good-bg); border-color: var(--good); color: var(--good); }
+.answers button.wrong { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+.answers button kbd { font: 500 11px var(--f-mono); color: var(--muted); margin-left: 6px; }
+button:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+
+.feedback { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.verdict { font-family: var(--f-display); font-weight: 800; font-size: 20px; margin: 0; }
+.verdict.ok { color: var(--good); } .verdict.no { color: var(--bad); } .verdict.close { color: var(--brass); }
+.feedback p { margin: 0; max-width: 62ch; }
+.math { font-family: var(--f-mono); font-size: 13px; background: var(--cell); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; line-height: 1.6; }
+.outs { display: flex; flex-wrap: wrap; gap: 4px; }
+.next { align-self: flex-start; font: 600 15px var(--f-body); background: var(--felt); color: var(--felt-ink); border: 0; border-radius: 10px; padding: 12px 20px; cursor: pointer; }
+
+.grid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 2px; max-width: 520px; width: 100%; }
+.grid div { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font: 500 clamp(8px, 2.1vw, 11px)/1 var(--f-mono); background: var(--cell); color: var(--cell-ink); border-radius: 3px; min-width: 0; }
+.grid div.in { background: var(--range); color: var(--range-ink); }
+.grid div.cur { outline: 2.5px solid var(--brass); outline-offset: -1px; font-weight: 600; position: relative; z-index: 1; }
+.legend { font-size: 12px; color: var(--muted); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.filters label { display: inline-flex; align-items: center; gap: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; cursor: pointer; color: var(--ink); font-family: var(--f-mono); font-size: 12px; }
+/* History: review past decisions, newest first; misses grouped so repeat leaks stand out */
+.history { display: flex; flex-direction: column; gap: 16px; }
+.history h2 { font: 700 18px/1.2 var(--f-display); margin: 0; }
+.hpanel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.hsum { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.hsum div { background: var(--cell); border-radius: 10px; padding: 8px 10px; font-size: 12px; color: var(--muted); }
+.hsum b { display: block; font: 600 16px/1.3 var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.hlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.hlist li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.hlist li:first-child { border-top: 0; }
+.hlist .mark { grid-row: span 2; font: 700 15px/1.3 var(--f-mono); }
+.hlist .mark.ok { color: var(--good); } .hlist .mark.no { color: var(--bad); } .hlist .mark.close { color: var(--brass); }
+.hlist .what { font-weight: 600; }
+.hlist .meta { color: var(--muted); font-size: 12px; }
+.hlist .count { font-family: var(--f-mono); color: var(--bad); font-weight: 600; }
+.hactions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hactions button, .hactions label.btn { font: 600 14px var(--f-body); background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+.hactions button.primary { background: var(--felt); color: var(--felt-ink); border-color: var(--felt); }
+.hmsg { font-size: 13px; color: var(--muted); margin: 0; }
+.hmsg.err { color: var(--bad); }
+footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
+/* Game switch (Hold'em / PLO) and the PLO lessons */
+.game { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+.game button { font: 600 14px/1.2 var(--f-body); color: var(--muted); background: transparent; border: 0; border-radius: 999px; padding: 9px 6px; cursor: pointer; }
+.game button[aria-pressed="true"] { background: var(--brass); color: var(--brass-ink); }
+.who { font: 600 11px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.learn { display: flex; flex-direction: column; gap: 10px; }
+.learn details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 16px; }
+.learn summary { font: 700 17px/1.3 var(--f-display); padding: 14px 0; cursor: pointer; list-style: none; display: flex; gap: 10px; align-items: baseline; }
+.learn summary::-webkit-details-marker { display: none; }
+.learn summary .n { font: 600 12px var(--f-mono); color: var(--brass); }
+.learn details[open] summary { border-bottom: 1px solid var(--line); }
+.learn .body { padding: 12px 0 16px; display: flex; flex-direction: column; gap: 10px; }
+.learn .body p, .learn .body ul, .learn .body ol { margin: 0; }
+.learn .body ul, .learn .body ol { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.learn table { border-collapse: collapse; font-size: 13px; width: 100%; }
+.learn th, .learn td { text-align: left; padding: 6px 8px 6px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.learn th { font-weight: 600; color: var(--muted); border-top: 0; }
+.learn .tip { background: var(--cell); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.learn .go { align-self: flex-start; font: 600 14px var(--f-body); background: var(--felt); color: var(--felt-ink); border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer; }
+@media (max-width: 420px) {
+  .card { width: 44px; height: 62px; } .card .r { font-size: 21px; } .card .s { font-size: 17px; }
+  .card.big { width: 54px; height: 76px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feedback { animation: rise .18s ease-out; }
+  @keyframes rise { from { transform: translateY(6px); } to { transform: none; } }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">Hold'em <span>Drill Room</span></h1>
+    <p class="sub" id="subtitle">Fast-fold 6-max cash · micro stakes · 100bb</p>
+  </header>
+
+  <div class="game" role="group" aria-label="Game">
+    <button data-game="nlh" aria-pressed="true">Hold'em · 100bb</button>
+    <button data-game="plo" aria-pressed="false">PLO · 40bb</button>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+
+  <div class="stats" id="stats"></div>
+  <div class="filters" id="filters" hidden></div>
+
+  <section class="table" id="table" aria-live="polite"></section>
+  <div class="answers" id="answers"></div>
+  <section class="feedback" id="feedback" hidden></section>
+  <section class="history" id="history" hidden></section>
+  <section class="learn" id="learn" hidden></section>
+
+  <footer id="foot-plo" hidden>A study tool for practice away from the table, never during play. PLO preflop answers come from Drill Room's own point count (high cards, pairs, suits, connectedness, danglers), calibrated over all 270,725 starting hands so each position opens about the share shown. It is a teaching heuristic, not a solver chart. All-in equities are exact against the face-up hand over every turn and river.</footer>
+  <footer id="foot-nlh">A study tool for practice away from the table. Opening ranges and the button-vs-cutoff chart come from Poker Skill's free preflop charts (pokerskill.com/charts/preflop/, updated September 29, 2026), which are simplified teaching ranges. The other facing-a-raise charts are Drill Room's own simplified baseline. Pot-odds spots assume you win when you hit your draw and lose when you miss.</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var RANKS = "23456789TJQKA";
+  var SUITS = ["s", "h", "d", "c"];
+  var SUIT_SYM = { s: "♠", h: "♥", d: "♦", c: "♣" };
+  var POSITIONS = ["UTG", "HJ", "CO", "BTN", "SB"];
+  var ALL_SEATS = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
+
+  // ---------- storage ----------
+  function load(key, fallback) { try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
+  function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  var stats = load("hdr-stats", {});
+  var enabledPos = load("hdr-pos", POSITIONS.slice());
+  function st(d) { if (!stats[d]) stats[d] = { seen: 0, right: 0, streak: 0, best: 0 }; return stats[d]; }
+
+  // ---------- decision history (IndexedDB, survives app restarts; export/import for backup) ----------
+  var DB_NAME = "hdr", DB_STORE = "history", dbPromise = null, dbError = null;
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error("This browser has no IndexedDB, so history can't be saved.")); return; }
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore(DB_STORE, { keyPath: "id" }).createIndex("ts", "ts"); };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error("Could not open the history database.")); };
+      req.onblocked = function () { reject(new Error("History database is blocked by another open tab. Close it and reload.")); };
+    });
+    dbPromise.catch(function (e) { dbError = e; console.error("History DB:", e); });
+    return dbPromise;
+  }
+  function dbTx(mode, fn) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(DB_STORE, mode), store = tx.objectStore(DB_STORE), out = fn(store);
+        tx.oncomplete = function () { resolve(out && "result" in out ? out.result : undefined); };
+        tx.onerror = tx.onabort = function () { reject(tx.error || new Error("History transaction failed.")); };
+      });
+    });
+  }
+  function histAdd(e) { return dbTx("readwrite", function (s) { s.put(e); }); }
+  function histAll() { return dbTx("readonly", function (s) { return s.getAll(); }); }
+  function histPutMany(list) { return dbTx("readwrite", function (s) { list.forEach(function (e) { s.put(e); }); }); }
+  function histClear() { return dbTx("readwrite", function (s) { s.clear(); }); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function (e) { console.warn("storage.persist:", e); });
+
+  // ---------- helpers ----------
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function pick(a) { return a[rnd(a.length)]; }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function rankOf(c) { return c >> 2; }
+  function suitOf(c) { return SUITS[c & 3]; }
+  function cardHTML(c, cls) {
+    var s = suitOf(c);
+    return '<div class="card ' + (cls || "") + ' suit-' + s + '" aria-label="' + RANKS[rankOf(c)] + s + '"><span class="r">' + RANKS[rankOf(c)] + '</span><span class="s">' + SUIT_SYM[s] + "</span></div>";
+  }
+  function pct(x, d) { return (x * 100).toFixed(d == null ? 1 : d) + "%"; }
+  function bb(x) { return (Math.round(x * 10) / 10).toString().replace(/\.0$/, "") + " bb"; }
+
+  // ---------- hand category evaluator (0 high card ... 8 straight flush) ----------
+  function straightHigh(mask) {
+    var m = (mask << 1) | ((mask >> 12) & 1); // bit 0 = ace-low
+    for (var hi = 13; hi >= 4; hi--) { if (((m >> (hi - 4)) & 31) === 31) return hi; }
+    return -1;
+  }
+  function category(cards) {
+    var cnt = new Array(13).fill(0), sc = [0, 0, 0, 0], smask = [0, 0, 0, 0], mask = 0;
+    for (var i = 0; i < cards.length; i++) {
+      var r = rankOf(cards[i]), s = cards[i] & 3;
+      cnt[r]++; sc[s]++; smask[s] |= 1 << r; mask |= 1 << r;
+    }
+    var fs = -1; for (var k = 0; k < 4; k++) if (sc[k] >= 5) fs = k;
+    if (fs >= 0 && straightHigh(smask[fs]) >= 0) return 8;
+    var trips = 0, pairs = 0, quads = 0;
+    for (var j = 0; j < 13; j++) { if (cnt[j] === 4) quads++; else if (cnt[j] === 3) trips++; else if (cnt[j] === 2) pairs++; }
+    if (quads) return 7;
+    if (trips >= 2 || (trips && pairs)) return 6;
+    if (fs >= 0) return 5;
+    if (straightHigh(mask) >= 0) return 4;
+    if (trips) return 3;
+    if (pairs >= 2) return 2;
+    if (pairs) return 1;
+    return 0;
+  }
+
+  // ---------- preflop ranges ----------
+  var GRID_R = "AKQJT98765432";
+  var CHARTS = {
+    // From Poker Skill's free 6-max preflop charts (pokerskill.com/charts/preflop/, updated Sep 29, 2026)
+    UTG: "22+,ATs+,A5s-A2s,KTs+,QTs+,JTs,T9s,98s,AJo+,KQo",
+    HJ:  "22+,A2s+,K9s+,Q9s+,J9s+,T8s+,98s,87s,ATo+,KJo+",
+    CO:  "22+,A2s+,K5s+,Q8s+,J8s+,T8s+,97s+,87s,76s,65s,54s,A8o+,KTo+,QJo",
+    BTN: "22+,A2s+,K2s+,Q4s+,J6s+,T6s+,95s+,85s+,75s+,64s+,54s,A2o+,K8o+,Q9o+,J9o+,T9o,98o",
+    SB:  "22+,A2s+,K4s+,Q6s+,J7s+,T7s+,96s+,86s+,76s,65s,54s,A5o+,K9o+,QTo+,JTo"
+  };
+  function ri(ch) { return RANKS.indexOf(ch); }
+  function parseRange(str) {
+    var set = {};
+    str.split(",").forEach(function (tok) {
+      tok = tok.trim(); if (!tok) return;
+      if (tok.indexOf("-") > 0) {
+        var ends = tok.split("-"), x = ends[0], y = ends[1];
+        if (x[0] === x[1]) { for (var p = Math.min(ri(x[0]), ri(y[0])); p <= Math.max(ri(x[0]), ri(y[0])); p++) set[RANKS[p] + RANKS[p]] = 1; }
+        else { for (var k = Math.min(ri(x[1]), ri(y[1])); k <= Math.max(ri(x[1]), ri(y[1])); k++) set[x[0] + RANKS[k] + (x[2] || "")] = 1; }
+        return;
+      }
+      var plus = tok.slice(-1) === "+"; if (plus) tok = tok.slice(0, -1);
+      var a = tok[0], b = tok[1], t = tok[2] || "";
+      if (a === b) { for (var r = ri(a); r <= (plus ? 12 : ri(a)); r++) set[RANKS[r] + RANKS[r]] = 1; }
+      else { var hi = ri(a); for (var lo = ri(b); lo <= (plus ? hi - 1 : ri(b)); lo++) set[a + RANKS[lo] + t] = 1; }
+    });
+    return set;
+  }
+  var RANGES = {}; POSITIONS.forEach(function (p) { RANGES[p] = parseRange(CHARTS[p]); });
+  function gridLabel(r, c) {
+    if (r === c) return GRID_R[r] + GRID_R[r];
+    if (r < c) return GRID_R[r] + GRID_R[c] + "s";
+    return GRID_R[c] + GRID_R[r] + "o";
+  }
+  function combos(label) { return label.length === 2 ? 6 : label[2] === "s" ? 4 : 12; }
+  function rangePct(set) { var n = 0; for (var k in set) n += combos(k); return n / 1326; }
+  function handsFor(pos) {
+    var inR = [], edge = [], set = RANGES[pos];
+    for (var r = 0; r < 13; r++) for (var c = 0; c < 13; c++) {
+      var l = gridLabel(r, c);
+      if (set[l]) { inR.push(l); continue; }
+      var near = false;
+      for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+        var rr = r + dr, cc = c + dc;
+        if (rr >= 0 && rr < 13 && cc >= 0 && cc < 13 && set[gridLabel(rr, cc)]) near = true;
+      }
+      if (near) edge.push(l);
+    }
+    return { inR: inR, edge: edge };
+  }
+  function dealLabel(label) {
+    var a = ri(label[0]), b = ri(label[1]);
+    var s1 = rnd(4), s2;
+    if (label.length === 3 && label[2] === "s") s2 = s1; else { do { s2 = rnd(4); } while (s2 === s1); }
+    return [a * 4 + s1, b * 4 + s2];
+  }
+  function gridHTML(set, cur, tbSet) {
+    var h = '<div class="grid" role="img" aria-label="Range chart">';
+    for (var r = 0; r < 13; r++) for (var c = 0; c < 13; c++) {
+      var l = gridLabel(r, c);
+      h += '<div class="' + (tbSet && tbSet[l] ? "tb" : set[l] ? "in" : "") + (l === cur ? " cur" : "") + '">' + l.replace(/[so]$/, "") + "</div>";
+    }
+    return h + "</div>";
+  }
+
+  // ---------- facing a raise: 3-bet / call / fold charts ----------
+  var VS = {
+    IPvEP:  { name: "in position against an early-position open", tb: "QQ+,AKs,AKo,A5s,A4s", call: "JJ-77,AQs,AJs,ATs,KQs,KJs,QJs,JTs,T9s,98s,AQo" },
+    BTNvCO: { name: "on the button against a cutoff open", src: "Poker Skill chart", tb: "JJ+,AKs,AKo,A5s-A2s,KQs,KJs,76s,65s,54s", call: "22-TT,A9s-A6s,AQs,AJs,ATs,KTs,K9s,QJs,QTs,Q9s,JTs,J9s,T9s,T8s,98s,87s,AQo,AJo,KQo,KJo,QJo" },
+    SBvEP:  { name: "in the small blind against an early-position open", tb: "TT+,AQs+,AKo,A5s,KQs", call: "" },
+    SBvLP:  { name: "in the small blind against a late-position open", tb: "88+,ATs+,A5s,A4s,KJs+,QJs,JTs,T9s,AJo+,KQo", call: "" },
+    BBvEP:  { name: "in the big blind against an early-position open", tb: "QQ+,AKs,AKo,A5s", call: "JJ-22,A2s+,K9s+,Q9s+,J9s+,T8s+,97s+,86s+,76s,65s,54s,AJo+,KJo+,QJo" },
+    BBvLP:  { name: "in the big blind against a late-position open", tb: "TT+,AJs+,KQs,AQo+,A5s,A4s,76s,65s", call: "99-22,A2s+,K2s+,Q6s+,J7s+,T7s+,96s+,85s+,74s+,64s+,53s+,43s,A2o+,K8o+,Q9o+,J9o+,T9o,98o,87o" },
+    BBvSB:  { name: "in the big blind against a small-blind open", tb: "99+,ATs+,KJs+,A5s,A4s,AJo+,KQo", call: "88-22,A2s+,K2s+,Q4s+,J6s+,T6s+,95s+,85s+,74s+,63s+,53s+,43s,A2o+,K7o+,Q8o+,J8o+,T8o+,97o+,87o,76o" }
+  };
+  Object.keys(VS).forEach(function (k) {
+    var v = VS[k]; v.tbSet = parseRange(v.tb); v.callSet = parseRange(v.call);
+    for (var l in v.tbSet) delete v.callSet[l];
+  });
+  function vsAction(v, l) { return v.tbSet[l] ? 0 : v.callSet[l] ? 1 : 2; }
+  function spotKey(hero, op) {
+    var early = op === "UTG" || op === "HJ";
+    if (hero === "BB") return op === "SB" ? "BBvSB" : early ? "BBvEP" : "BBvLP";
+    if (hero === "SB") return early ? "SBvEP" : "SBvLP";
+    if (hero === "BTN" && op === "CO") return "BTNvCO";
+    return "IPvEP";
+  }
+  function newFacing() {
+    var hero = pick(["HJ", "CO", "BTN", "SB", "BB", "BB"]), hi = ALL_SEATS.indexOf(hero);
+    var op = pick(ALL_SEATS.slice(0, hi).filter(function (s) { return s !== "SB" || hero === "BB"; }));
+    var key = spotKey(hero, op), v = VS[key], tb = [], call = [], edge = [];
+    for (var r = 0; r < 13; r++) for (var c = 0; c < 13; c++) {
+      var l = gridLabel(r, c), a = vsAction(v, l);
+      if (a === 0) { tb.push(l); continue; }
+      if (a === 1) { call.push(l); continue; }
+      var near = false;
+      for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+        var rr = r + dr, cc = c + dc;
+        if (rr >= 0 && rr < 13 && cc >= 0 && cc < 13 && vsAction(v, gridLabel(rr, cc)) < 2) near = true;
+      }
+      if (near) edge.push(l);
+    }
+    var x = Math.random(), label = pick(x < 0.35 ? tb : x < 0.65 && call.length ? call : edge);
+    var open = op === "SB" ? 3 : 2.5, pot = (op === "SB" ? 1 : 1.5) + open;
+    var posted = hero === "BB" ? 1 : hero === "SB" ? 0.5 : 0, cost = open - posted;
+    var tbTo = hero === "BB" && op === "SB" ? 9 : hero === "SB" || hero === "BB" ? 10 : 7.5;
+    var oi = ALL_SEATS.indexOf(op);
+    q = { type: "facing", hero: hero, op: op, key: key, label: label, cards: dealLabel(label), correct: vsAction(v, label),
+          open: open, pot: pot, cost: cost, need: cost / (pot + cost) };
+    $("table").innerHTML =
+      '<div class="eyebrow">Facing a raise · you are ' + hero + "</div>" +
+      '<div class="seats">' + ALL_SEATS.map(function (s, i) {
+        return '<span class="seat ' + (s === hero ? "hero" : s === op ? "raiser" : i < hi && i !== oi ? "folded" : "") + '">' + s + (s === op ? " · " + open + "bb" : "") + "</span>";
+      }).join("") + "</div>" +
+      '<div class="cards">' + q.cards.map(function (c) { return cardHTML(c, "big"); }).join("") + "</div>" +
+      '<div class="potline"><span class="chip">Pot ' + bb(pot) + '</span><span class="chip">To call ' + bb(cost) + "</span></div>" +
+      '<p class="prompt">' + op + " opens to " + open + "bb. 3-bet, call or fold?</p>";
+    setAnswers([{ label: "3-bet to " + tbTo + "bb", key: "T" }, { label: "Call", key: "C" }, { label: "Fold", key: "F" }]);
+  }
+  function explainFacing(ok) {
+    var v = VS[q.key], names = ["3-bet", "call", "fold"], pctOf = function (s) { return pct(rangePct(s), 0); };
+    var note = "";
+    if (q.hero === "SB") note = "From the small blind, play 3-bet or fold. Calling leaves you out of position with the big blind still to act behind you.";
+    else if (q.hero === "BB") note = "Your big blind is already in, so calling " + bb(q.cost) + " to win a " + bb(q.pot + q.cost) + " pot needs only " + pct(q.need, 0) + " equity. That's why the big blind defends so wide.";
+    else if (q.correct === 0 && /^A[2-5]s$/.test(q.label)) note = "Small suited aces make good 3-bet bluffs: they block aces and still make straights and nut flushes.";
+    return '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Correct" : "Not quite") + " · " + names[q.correct] + "</p>" +
+      "<p><b>" + q.label + "</b> is a <b>" + names[q.correct] + "</b> " + v.name + ".</p>" +
+      '<p class="legend">Chart: ' + (v.src || "Drill Room baseline") + "</p>" +
+      (note ? "<p>" + note + "</p>" : "") +
+      gridHTML(v.callSet, q.label, v.tbSet) +
+      '<p class="legend"><span class="swatch" style="background:var(--brass)"></span>3-bet ' + pctOf(v.tbSet) +
+      ' · <span class="swatch" style="background:var(--range)"></span>Call ' + pctOf(v.callSet) +
+      ' · <span class="swatch" style="background:var(--cell);outline:1px solid var(--line)"></span>Fold. Your hand is outlined.</p>';
+  }
+
+  // ---------- state ----------
+  var drill = "preflop", q = null, answered = false, curAnswers = [];
+  var $ = function (id) { return document.getElementById(id); };
+
+  function renderStats() {
+    var s = st(drill), acc = s.seen ? Math.round(100 * s.right / s.seen) + "%" : "–";
+    $("stats").innerHTML =
+      "<span>Accuracy <b>" + acc + "</b></span><span>Hands <b>" + s.seen + "</b></span>" +
+      "<span>Streak <b>" + s.streak + "</b></span><span>Best <b>" + s.best + "</b></span>" +
+      '<span class="spacer"></span><button class="linkbtn" id="reset">' + (resetArmed ? "Tap again to reset" : "Reset stats") + "</button>";
+    $("reset").onclick = function () {
+      if (!resetArmed) { resetArmed = true; renderStats(); setTimeout(function () { resetArmed = false; renderStats(); }, 3000); return; }
+      stats[drill] = null; resetArmed = false; save("hdr-stats", stats); renderStats();
+    };
+  }
+  var resetArmed = false;
+
+  function renderFilters() {
+    var f = $("filters");
+    f.hidden = drill !== "preflop" && drill !== "plopre";
+    if (f.hidden) return;
+    f.innerHTML = "<span>Positions:</span>" + POSITIONS.map(function (p) {
+      return '<label><input type="checkbox" id="pos-' + p + '" ' + (enabledPos.indexOf(p) >= 0 ? "checked" : "") + "> " + p + "</label>";
+    }).join("");
+    POSITIONS.forEach(function (p) {
+      $("pos-" + p).onchange = function (e) {
+        if (e.target.checked) { if (enabledPos.indexOf(p) < 0) enabledPos.push(p); }
+        else { enabledPos = enabledPos.filter(function (x) { return x !== p; }); }
+        if (!enabledPos.length) { enabledPos = [p]; e.target.checked = true; }
+        save("hdr-pos", enabledPos);
+      };
+    });
+  }
+
+  function setAnswers(list) {
+    curAnswers = list;
+    $("answers").innerHTML = list.map(function (a, i) {
+      return '<button id="ans-' + i + '" data-i="' + i + '">' + a.label + (a.key ? "<kbd>" + a.key + "</kbd>" : "") + "</button>";
+    }).join("");
+    list.forEach(function (a, i) { $("ans-" + i).onclick = function () { answer(i); }; });
+  }
+
+  // ---------- preflop drill ----------
+  function newPreflop() {
+    var pos = pick(enabledPos), pool = handsFor(pos);
+    var label = Math.random() < 0.5 ? pick(pool.inR) : pick(pool.edge);
+    var cards = dealLabel(label), hi = ALL_SEATS.indexOf(pos);
+    q = { type: "preflop", pos: pos, label: label, cards: cards, correct: RANGES[pos][label] ? 0 : 1 };
+    $("table").innerHTML =
+      '<div class="eyebrow">Folded to you · ' + pos + "</div>" +
+      '<div class="seats">' + ALL_SEATS.map(function (s, i) {
+        return '<span class="seat ' + (s === pos ? "hero" : i < hi ? "folded" : "") + '">' + s + "</span>";
+      }).join("") + "</div>" +
+      '<div class="cards">' + cards.map(function (c) { return cardHTML(c, "big"); }).join("") + "</div>" +
+      '<p class="prompt">Raise first in, or fold?</p>';
+    setAnswers([{ label: pos === "SB" ? "Raise 3bb" : "Raise 2.5bb", key: "R" }, { label: "Fold", key: "F" }]);
+  }
+  function explainPreflop(ok) {
+    var inR = q.correct === 0, set = RANGES[q.pos];
+    return '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Correct" : "Not quite") + "</p>" +
+      "<p><b>" + q.label + "</b> is " + (inR ? "" : "<b>not</b> ") + "in the " + q.pos + " opening range, which is about " +
+      pct(rangePct(set), 0) + " of hands. " + (inR ? "Open it to " + (q.pos === "SB" ? "3bb" : "2.5bb") + "." : "Fold it.") + "</p>" +
+      gridHTML(set, q.label) +
+      '<p class="legend">Green cells are raises. Suited hands sit above the diagonal, offsuit below, pairs on it. Your hand is outlined.</p>';
+  }
+
+  // ---------- pot odds drill ----------
+  function describeDraw(hero, board) {
+    var all = hero.concat(board), sc = [0, 0, 0, 0], mask = 0, parts = [];
+    all.forEach(function (c) { sc[c & 3]++; mask |= 1 << rankOf(c); });
+    for (var s = 0; s < 4; s++) if (sc[s] === 4 && hero.some(function (c) { return (c & 3) === s; })) parts.push("flush draw");
+    if (straightHigh(mask) < 0) {
+      var ways = 0;
+      for (var r = 0; r < 13; r++) if (!(mask & (1 << r)) && straightHigh(mask | (1 << r)) >= 0) ways++;
+      if (ways >= 2) parts.push("open-ended straight draw"); else if (ways === 1) parts.push("gutshot");
+    }
+    if (!parts.length) return "draw";
+    return parts.join(" + ");
+  }
+  function newOdds() {
+    for (var tries = 0; tries < 20000; tries++) {
+      var deck = shuffle(Array.from({ length: 52 }, function (_, i) { return i; }));
+      var street = Math.random() < 0.5 ? "flop" : "turn";
+      var hero = deck.slice(0, 2), board = deck.slice(2, street === "flop" ? 5 : 6), rest = deck.slice(board.length + 2);
+      var cur = category(hero.concat(board));
+      if (cur > 1) continue;
+      var outs = rest.filter(function (c) {
+        return category(hero.concat(board, [c])) >= 4 && category(board.concat([c])) < 4;
+      });
+      if (outs.length < 4 || outs.length > 15) continue;
+      var eq;
+      if (street === "turn") eq = outs.length / rest.length;
+      else {
+        var hits = 0, total = 0;
+        for (var i = 0; i < rest.length; i++) for (var j = i + 1; j < rest.length; j++) {
+          total++;
+          var run = [rest[i], rest[j]];
+          if (category(hero.concat(board, run)) >= 4 && category(board.concat(run)) < 4) hits++;
+        }
+        eq = hits / total;
+      }
+      var pot = pick([6, 8, 10, 12, 15, 18, 22, 26, 30, 40, 55, 70]);
+      var frac = pick([0.33, 0.5, 0.66, 0.75, 1, 1.25, 1.5, 2]);
+      var bet = Math.max(1, Math.round(pot * frac * 2) / 2);
+      var need = bet / (pot + 2 * bet);
+      var ev = eq * (pot + bet) - (1 - eq) * bet;
+      outs.sort(function (a, b) { return b - a; });
+      q = { type: "odds", street: street, hero: hero, board: board, outs: outs, unseen: rest.length, eq: eq, pot: pot, bet: bet, need: need, ev: ev,
+            draw: describeDraw(hero, board), close: Math.abs(eq - need) < 0.015, correct: ev >= 0 ? 0 : 1 };
+      break;
+    }
+    var shove = q.street === "flop";
+    $("table").innerHTML =
+      '<div class="eyebrow">' + (shove ? "Flop · villain is all-in" : "Turn · villain bets") + "</div>" +
+      '<div class="cards">' + q.board.map(function (c) { return cardHTML(c); }).join("") + "</div>" +
+      '<div class="potline"><span class="chip">Pot ' + bb(q.pot) + '</span><span class="chip">' + (shove ? "All-in " : "Bet ") + bb(q.bet) + "</span></div>" +
+      '<div class="cards">' + q.hero.map(function (c) { return cardHTML(c, "big"); }).join("") + "</div>" +
+      '<p class="prompt">You have a ' + q.draw + ". " + (shove ? "Two cards to come." : "One card to come.") + " Call " + bb(q.bet) + " or fold?</p>";
+    setAnswers([{ label: "Call", key: "C" }, { label: "Fold", key: "F" }]);
+  }
+  function explainOdds(ok) {
+    var n = q.outs.length, shove = q.street === "flop";
+    var rule = shove ? Math.min(n * 4 - Math.max(0, n - 8), 100) : n * 2;
+    var verdict = q.close ? '<p class="verdict close">' + (ok ? "Fine" : "Close") + " · this one is roughly break-even</p>"
+      : '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Correct" : "Not quite") + " · " + (q.correct === 0 ? "call" : "fold") + "</p>";
+    return verdict +
+      "<p>You need <b>" + pct(q.need) + "</b> equity and your " + q.draw + " has <b>" + pct(q.eq) + "</b> with " + n + " outs" +
+      (shove ? " over two cards" : "") + ". Calling is worth <b>" + (q.ev >= 0 ? "+" : "−") + bb(Math.abs(q.ev)) + "</b> on average.</p>" +
+      '<div class="math">Equity needed = call ÷ (pot + bet + call)\n' +
+      "              = " + q.bet + " ÷ (" + q.pot + " + " + q.bet + " + " + q.bet + ") = " + pct(q.need) + "\n" +
+      "Your equity   = " + (shove ? "exact over all turn/river runouts" : n + " outs ÷ " + q.unseen + " unseen cards") + " = " + pct(q.eq) + "\n" +
+      "Shortcut      = rule of " + (shove ? "4" : "2") + " → about " + rule + "%</div>" +
+      "<p>Your outs:</p><div class=\"outs\">" + q.outs.map(function (c) { return cardHTML(c, "mini"); }).join("") + "</div>";
+  }
+
+  // ---------- bet sizing drill ----------
+  var FRACS = [0.25, 0.33, 0.5, 0.66, 0.75, 1, 1.5, 2];
+  function fracLabel(f) { return Math.round(f * 100) + "% pot"; }
+  function pctOptions(correct, alts) {
+    var c = Math.round(correct * 100), opts = [c];
+    alts.concat([c - 8, c + 7, c - 5, c + 10, c + 4, c - 11]).forEach(function (a) {
+      a = Math.round(a > 1.0001 ? a : a * 100);
+      if (opts.length < 4 && a > 1 && a < 99 && opts.every(function (o) { return Math.abs(o - a) >= 3; })) opts.push(a);
+    });
+    shuffle(opts);
+    return { labels: opts.map(function (o) { return o + "%"; }), correct: opts.indexOf(c) };
+  }
+  function newSizing() {
+    var kind = pick(["call", "mdf", "bluff", "inverse"]);
+    var f = pick(FRACS), pot = pick([10, 12, 16, 20, 24, 30, 40, 50, 60, 80, 100]);
+    var bet = Math.round(pot * f * 2) / 2, P = pot, B = bet, html, opts, expl;
+    var head = '<div class="potline"><span class="chip">Pot ' + bb(P) + "</span>" + (kind === "inverse" ? "" : '<span class="chip">Bet ' + bb(B) + " (" + fracLabel(f) + ")</span>") + "</div>";
+    if (kind === "call") {
+      opts = pctOptions(B / (P + 2 * B), [B / (P + B), B / P * 0.5 + 0.05, P / (P + 2 * B)]);
+      html = '<div class="eyebrow">Facing a bet</div>' + head + '<p class="prompt">Villain bets ' + bb(B) + " into " + bb(P) + ". How much equity do you need to call?</p>";
+      expl = "You call " + B + " to win a final pot of " + (P + 2 * B) + ".\nEquity needed = " + B + " ÷ (" + P + " + " + B + " + " + B + ") = " + pct(B / (P + 2 * B));
+      q = { correctPct: B / (P + 2 * B) };
+    } else if (kind === "mdf") {
+      opts = pctOptions(P / (P + B), [B / (P + 2 * B), B / (P + B), 1 - B / (P + 2 * B)]);
+      html = '<div class="eyebrow">You bet</div>' + head + '<p class="prompt">You bet ' + bb(B) + " into " + bb(P) + ". What is villain's minimum defense frequency?</p>";
+      expl = "MDF stops any two cards from bluffing profitably.\nMDF = pot ÷ (pot + bet) = " + P + " ÷ (" + P + " + " + B + ") = " + pct(P / (P + B));
+    } else if (kind === "bluff") {
+      opts = pctOptions(B / (P + 2 * B), [B / (P + B), P / (P + B), B / P * 0.4 + 0.1]);
+      html = '<div class="eyebrow">River · polarized range</div>' + head + '<p class="prompt">You bet ' + bb(B) + " into " + bb(P) + " on the river. What share of your betting range can be bluffs?</p>";
+      expl = "Bluff share that leaves villain indifferent equals the odds you lay them.\nBluffs = bet ÷ (pot + 2 × bet) = " + B + " ÷ (" + P + " + " + 2 * B + ") = " + pct(B / (P + 2 * B)) +
+        "\nOut of 100 betting combos: about " + Math.round(100 * B / (P + 2 * B)) + " bluffs and " + (100 - Math.round(100 * B / (P + 2 * B))) + " value hands.";
+    } else {
+      var target = f / (1 + 2 * f), others = shuffle(FRACS.filter(function (x) { return x !== f; })).slice(0, 3);
+      var fr = shuffle([f].concat(others));
+      opts = { labels: fr.map(fracLabel), correct: fr.indexOf(f) };
+      html = '<div class="eyebrow">Choose a size</div>' + head + '<p class="prompt">You want villain to need exactly ' + pct(target, 0) + " equity to call. Which bet size does that?</p>";
+      expl = "Required equity for a bet of f × pot is f ÷ (1 + 2f).\n" + fracLabel(f) + " → " + f + " ÷ (1 + " + (2 * f).toFixed(2).replace(/\.?0+$/, "") + ") = " + pct(target) +
+        "\nOther sizes: " + others.map(function (o) { return fracLabel(o) + " → " + pct(o / (1 + 2 * o), 0); }).join(", ");
+    }
+    q = { type: "sizing", kind: kind, correct: opts.correct, expl: expl, labels: opts.labels };
+    $("table").innerHTML = html;
+    setAnswers(opts.labels.map(function (l, i) { return { label: l, key: String(i + 1) }; }));
+  }
+  function explainSizing(ok) {
+    return '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Correct" : "Not quite · " + q.labels[q.correct]) + "</p>" +
+      '<div class="math">' + q.expl + "</div>";
+  }
+
+  // ---------- PLO: 5-card evaluator, exactly two hole cards + three board cards ----------
+  var CAT_UNIT = 1048576; // 16^5: category sits above five 4-bit rank slots
+  var CAT_NAMES = ["no pair", "one pair", "two pair", "a set", "a straight", "a flush", "a full house", "quads", "a straight flush"];
+  function eval5(c) {
+    var cnt = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], s0 = c[0] & 3, flush = true, mask = 0, i;
+    for (i = 0; i < 5; i++) { var r = c[i] >> 2; cnt[r]++; mask |= 1 << r; if ((c[i] & 3) !== s0) flush = false; }
+    var sh = straightHigh(mask);
+    if (sh >= 0) return (flush ? 8 : 4) * CAT_UNIT + sh;
+    var g = [];
+    for (r = 12; r >= 0; r--) if (cnt[r]) g.push(cnt[r] * 16 + r);
+    g.sort(function (a, b) { return b - a; }); // by count, then rank
+    var top = g[0] >> 4, second = g.length > 1 ? g[1] >> 4 : 0;
+    var cat = top === 4 ? 7 : top === 3 && second === 2 ? 6 : flush ? 5 : top === 3 ? 3 : top === 2 && second === 2 ? 2 : top === 2 ? 1 : 0;
+    var v = 0;
+    for (i = 0; i < 5; i++) v = v * 16 + (i < g.length ? g[i] & 15 : 0);
+    return cat * CAT_UNIT + v;
+  }
+  function catOf(v) { return Math.floor(v / CAT_UNIT); }
+  function eachPlo(hole, board, fn) {
+    for (var a = 0; a < 4; a++) for (var b = a + 1; b < 4; b++)
+      for (var x = 0; x < board.length; x++) for (var y = x + 1; y < board.length; y++) for (var z = y + 1; z < board.length; z++)
+        if (fn(eval5([hole[a], hole[b], board[x], board[y], board[z]]))) return true;
+    return false;
+  }
+  function bestPlo(hole, board) { var best = -1; eachPlo(hole, board, function (v) { if (v > best) best = v; }); return best; }
+  function makesStraight(hole, board) { return eachPlo(hole, board, function (v) { var k = catOf(v); return k === 4 || k === 8; }); }
+  function unseen(dead) { var out = []; for (var i = 0; i < 52; i++) if (dead.indexOf(i) < 0) out.push(i); return out; }
+  function straightOuts(hole, board, dead) {
+    if (makesStraight(hole, board)) return [];
+    return unseen(dead).filter(function (c) { return makesStraight(hole, board.concat([c])); });
+  }
+  function flushDraw(hole, board) {
+    for (var s = 0; s < 4; s++) {
+      var h = hole.filter(function (c) { return (c & 3) === s; }), b = board.filter(function (c) { return (c & 3) === s; });
+      if (h.length >= 2 && b.length === 2) return { nut: h.some(function (c) { return c >> 2 === 12; }) };
+    }
+    return null;
+  }
+  // Exact flop equity: every turn and river
+  function ploEquity(hero, vil, board) {
+    var rest = unseen(hero.concat(vil, board)), win = 0, tie = 0, n = 0;
+    for (var i = 0; i < rest.length; i++) for (var j = i + 1; j < rest.length; j++) {
+      var b = board.concat([rest[i], rest[j]]), h = bestPlo(hero, b), v = bestPlo(vil, b);
+      n++; if (h > v) win++; else if (h === v) tie++;
+    }
+    return (win + tie / 2) / n;
+  }
+  function describePlo(hole, board) {
+    var parts = [CAT_NAMES[catOf(bestPlo(hole, board))]], fd = flushDraw(hole, board), so = straightOuts(hole, board, hole.concat(board)).length;
+    if (fd) parts.push(fd.nut ? "nut flush draw" : "flush draw");
+    if (so) parts.push(so + " straight outs");
+    return parts.join(" + ");
+  }
+  function sortHand(cards) { return cards.slice().sort(function (a, b) { return b - a; }); }
+  function handText(cards) { return sortHand(cards).map(cardText).join(""); }
+
+  // ---------- PLO preflop: Drill Room point count (a heuristic, not a solver chart) ----------
+  var PLO_HIGH = [0, 0, 0, 0, 0, 0, 0.5, 1, 2, 2.5, 3, 4, 6];   // per card, 2..A
+  var PLO_PAIR = [2, 2, 2, 2, 2, 2.5, 3, 4, 5, 6, 7, 8, 20];    // per pair, 22..AA
+  function ploScore(cards) {
+    var cnt = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], bySuit = [[], [], [], []], p = { high: 0, pairs: 0, suits: 0, conn: 0, bad: 0, notes: [] }, r;
+    cards.forEach(function (c) { cnt[c >> 2]++; bySuit[c & 3].push(c >> 2); p.high += PLO_HIGH[c >> 2]; });
+    var npairs = 0;
+    for (r = 0; r < 13; r++) {
+      if (cnt[r] >= 2) { p.pairs += PLO_PAIR[r]; npairs++; }
+      if (cnt[r] === 3) { p.bad -= 10; p.notes.push("Three of a rank kills your outs."); }
+      if (cnt[r] === 4) { p.bad -= 20; p.notes.push("Four of a rank: fold."); }
+    }
+    if (npairs === 2) p.pairs += 2;
+    var nSuited = 0;
+    bySuit.forEach(function (s) {
+      if (s.length < 2) return;
+      var top = Math.max.apply(null, s), v = top === 12 ? 5 : top === 11 ? 3.5 : 2.5;
+      nSuited++;
+      if (s.length === 3) { v -= 1.5; p.notes.push("Three of one suit: the third card blocks your own flush."); }
+      if (s.length === 4) { v -= 4; p.notes.push("Four of one suit plays like one suit with dead cards."); }
+      p.suits += v;
+    });
+    if (!nSuited) p.notes.push("Rainbow: no flush potential.");
+    var d = []; for (r = 12; r >= 0; r--) if (cnt[r]) d.push(r);
+    for (var i = 0; i < d.length; i++) for (var j = i + 1; j < d.length; j++) {
+      var gap = d[i] - d[j], v = gap === 1 ? 2 : gap === 2 ? 1.5 : gap === 3 ? 1 : gap === 4 ? 0.5 : 0;
+      p.conn += v * (d[j] >= 8 ? 1 : d[j] >= 4 ? 0.9 : 0.6); // low straights are worth less at 40bb
+    }
+    var dangler = false;
+    cards.forEach(function (c) {
+      var rr = c >> 2; if (rr === 12 || cnt[rr] > 1) return;
+      var near = d.some(function (x) { return x !== rr && Math.abs(x - rr) <= 4; });
+      if (!near) { p.bad -= bySuit[c & 3].length >= 2 ? 1 : 2.5; dangler = true; }
+    });
+    if (dangler) p.notes.push("A dangler: one card that connects with nothing.");
+    if (cnt[12] >= 2) p.notes.push("Aces: always an open at 40bb.");
+    p.total = p.high + p.pairs + p.suits + p.conn + p.bad;
+    return p;
+  }
+  // Thresholds put each position at about this share of all 270,725 hands (checked by full enumeration).
+  var PLO_OPEN = { UTG: { t: 18.0, pct: 15 }, HJ: { t: 16.85, pct: 19 }, CO: { t: 15.5, pct: 25 }, BTN: { t: 13.1, pct: 38 }, SB: { t: 14.5, pct: 30 } };
+  var PLO_CLOSE = 0.75;
+  function dealN(n, dead) { return shuffle(unseen(dead || [])).slice(0, n); }
+  function newPloPre() {
+    var pos = pick(enabledPos), t = PLO_OPEN[pos].t, cards, sc, near = Math.random() < 0.65;
+    for (var k = 0; k < 500; k++) { cards = sortHand(dealN(4)); sc = ploScore(cards); if (!near || Math.abs(sc.total - t) < 4) break; }
+    q = { type: "plopre", pos: pos, cards: cards, sc: sc, correct: sc.total >= t ? 0 : 1, close: Math.abs(sc.total - t) < PLO_CLOSE };
+    var hi = ALL_SEATS.indexOf(pos);
+    $("table").innerHTML =
+      '<div class="eyebrow">PLO · 40bb · folded to you · ' + pos + "</div>" +
+      '<div class="seats">' + ALL_SEATS.map(function (s, i) {
+        return '<span class="seat ' + (s === pos ? "hero" : i < hi ? "folded" : "") + '">' + s + "</span>";
+      }).join("") + "</div>" +
+      '<div class="cards">' + cards.map(function (c) { return cardHTML(c, "big"); }).join("") + "</div>" +
+      '<p class="prompt">Raise pot, or fold?</p>';
+    setAnswers([{ label: pos === "SB" ? "Raise to 3bb" : "Raise to 3.5bb", key: "R" }, { label: "Fold", key: "F" }]);
+  }
+  function explainPloPre(ok) {
+    var s = q.sc, o = PLO_OPEN[q.pos], f = function (x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1); };
+    var verdict = q.close ? '<p class="verdict close">' + (ok ? "Fine" : "Close") + " · borderline, either is OK</p>"
+      : '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Correct" : "Not quite") + " · " + (q.correct === 0 ? "raise" : "fold") + "</p>";
+    return verdict +
+      "<p>" + q.pos + " opens about <b>" + o.pct + "%</b> of hands at 40bb, which needs <b>" + o.t + "</b> points. This hand scores <b>" + s.total.toFixed(1) + "</b>.</p>" +
+      '<div class="math">High cards     ' + f(s.high) + "\nPairs          " + f(s.pairs) + "\nSuits          " + f(s.suits) +
+      "\nConnectedness  " + f(s.conn) + "\nDefects        " + f(s.bad) + "\nTotal          " + s.total.toFixed(1) + "</div>" +
+      (s.notes.length ? "<p>" + s.notes.join(" ") + "</p>" : "");
+  }
+
+  // ---------- PLO all-in: call a flop shove in a 3-bet pot (SPR about 1) ----------
+  var PLO_3B = [{ open: 3.5, tb: 12 }, { open: 3, tb: 10 }, { open: 3.5, tb: 11 }];
+  function interesting(h, flop) {
+    var k = catOf(bestPlo(h, flop)), fd = flushDraw(h, flop), so = straightOuts(h, flop, h.concat(flop)).length;
+    return k >= 2 || (k === 1 && (fd || so >= 4)) || (fd && so >= 4) || so >= 8;
+  }
+  function newPloCommit() {
+    var want = Math.random() < 0.5, sizes = pick(PLO_3B), pot = 2 * sizes.tb + 1.5, stack = 40 - sizes.tb;
+    var need = stack / (pot + 2 * stack), tries = 0, best = null;
+    for (var k = 0; k < 4000 && tries < 6; k++) {
+      var deck = shuffle(unseen([])), hero = deck.slice(0, 4), vil = deck.slice(4, 8), flop = deck.slice(8, 11);
+      if (ploScore(hero).total < 15.5 || ploScore(vil).total < 15.5) continue;
+      if (!interesting(hero, flop) || !interesting(vil, flop)) continue;
+      tries++;
+      var eq = ploEquity(hero, vil, flop);
+      best = { hero: sortHand(hero), vil: sortHand(vil), flop: sortHand(flop), eq: eq };
+      if ((eq >= need) === want) break;
+    }
+    q = { type: "plocommit", hero: best.hero, vil: best.vil, board: best.flop, eq: best.eq, pot: pot, bet: stack, need: need, sizes: sizes,
+          heroDesc: describePlo(best.hero, best.flop), vilDesc: describePlo(best.vil, best.flop),
+          close: Math.abs(best.eq - need) < 0.02, correct: best.eq >= need ? 0 : 1 };
+    $("table").innerHTML =
+      '<div class="eyebrow">PLO · 3-bet pot · flop · SPR ' + (stack / pot).toFixed(1) + "</div>" +
+      '<div class="who">Villain · face-up</div><div class="cards">' + q.vil.map(function (c) { return cardHTML(c); }).join("") + "</div>" +
+      '<div class="cards">' + q.board.map(function (c) { return cardHTML(c); }).join("") + "</div>" +
+      '<div class="potline"><span class="chip">Pot ' + bb(pot) + '</span><span class="chip">All-in ' + bb(stack) + "</span></div>" +
+      '<div class="cards">' + q.hero.map(function (c) { return cardHTML(c, "big"); }).join("") + "</div>" +
+      '<p class="prompt">Villain shoves. You have ' + q.heroDesc + ". Call or fold?</p>";
+    setAnswers([{ label: "Call", key: "C" }, { label: "Fold", key: "F" }]);
+  }
+  function explainPloCommit(ok) {
+    var verdict = q.close ? '<p class="verdict close">' + (ok ? "Fine" : "Close") + " · roughly break-even</p>"
+      : '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Correct" : "Not quite") + " · " + (q.correct === 0 ? "call" : "fold") + "</p>";
+    var note = q.eq >= 0.3 && q.eq < 0.5 ? "Even as the underdog you have enough. At SPR about 1, a pair plus a draw usually is."
+      : q.eq < 0.25 ? "You're drawing thin. This is the rare flop fold in a 3-bet pot."
+      : q.eq >= 0.5 ? "You're ahead. Never fold here, and with this hand you should usually be the one shoving." : "";
+    return verdict +
+      "<p>Villain has " + q.vilDesc + ". You need <b>" + pct(q.need) + "</b> equity and you have <b>" + pct(q.eq) + "</b>.</p>" +
+      '<div class="math">Open ' + q.sizes.open + "bb, 3-bet " + q.sizes.tb + "bb, call\n" +
+      "Need = " + q.bet + " ÷ (" + q.pot + " + " + q.bet + " + " + q.bet + ")\n     = " + pct(q.need) + "\n" +
+      "Have = " + pct(q.eq) + " (all 990 runouts)</div>" +
+      (note ? "<p>" + note + "</p>" : "");
+  }
+
+  // ---------- PLO outs: count straight outs (wraps) ----------
+  function newPloOuts() {
+    var bigOnly = Math.random() < 0.6, hero, flop, outs;
+    for (var k = 0; k < 4000; k++) {
+      var deck = shuffle(unseen([]));
+      hero = sortHand(deck.slice(0, 4)); flop = sortHand(deck.slice(4, 7));
+      outs = straightOuts(hero, flop, hero.concat(flop));
+      if (outs.length >= (bigOnly ? 9 : 4)) break;
+    }
+    var n = outs.length, opts = [n];
+    shuffle([n - 4, n + 4, n - 3, n + 3, n - 8, n + 8, n - 6, n + 6]).forEach(function (a) {
+      if (opts.length < 4 && a > 0 && a <= 20 && opts.every(function (o) { return Math.abs(o - a) >= 2; })) opts.push(a);
+    });
+    opts.sort(function (a, b) { return a - b; });
+    q = { type: "ploouts", hero: hero, board: flop, outs: outs.sort(function (a, b) { return b - a; }), correct: opts.indexOf(n), labels: opts };
+    $("table").innerHTML =
+      '<div class="eyebrow">PLO · flop · count your outs</div>' +
+      '<div class="cards">' + flop.map(function (c) { return cardHTML(c); }).join("") + "</div>" +
+      '<div class="cards">' + hero.map(function (c) { return cardHTML(c, "big"); }).join("") + "</div>" +
+      '<p class="prompt">How many cards give you a straight on the turn? Use exactly two of your cards.</p>';
+    setAnswers(opts.map(function (o, i) { return { label: o + " outs", key: String(i + 1) }; }));
+  }
+  function explainPloOuts(ok) {
+    var byRank = {};
+    q.outs.forEach(function (c) { var r = RANKS[rankOf(c)]; byRank[r] = (byRank[r] || 0) + 1; });
+    var ranks = Object.keys(byRank).sort(function (a, b) { return ri(b) - ri(a); });
+    var n = q.outs.length, kind = n >= 13 ? "a big wrap" : n >= 9 ? "a wrap" : n >= 8 ? "an open-ender" : "a gutshot-type draw";
+    return '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Correct" : "Not quite") + " · " + n + " outs</p>" +
+      "<p>This is " + kind + ". Ranks that complete it: " + ranks.map(function (r) { return "<b>" + r + "</b> (" + byRank[r] + ")"; }).join(", ") +
+      ". Cards you or the board already hold don't count.</p>" +
+      '<div class="outs">' + q.outs.map(function (c) { return cardHTML(c, "mini"); }).join("") + "</div>" +
+      "<p>In PLO, 9+ straight outs is a wrap and the most is 20. Check whether your outs make the <b>nut</b> straight before putting in stacks.</p>";
+  }
+
+  // ---------- PLO lessons ----------
+  var LESSONS = [
+    ["Why 40bb is easier", "<p>At 40bb most pots are decided on the flop. A 3-bet pot leaves about one pot behind (SPR ≈ 1), so the hard turn and river decisions of 100bb PLO mostly disappear.</p><p>You win by doing two things well: <b>picking hands preflop</b> and <b>knowing when to get it in</b>. Those are the drills in this mode.</p><p class=\"tip\">Nobody can recite solver-exact PLO charts. The preflop drill uses a point count that captures the main principles. Check it later against a solver tool.</p>", null],
+    ["Rush & Cash habits", "<ul><li><b>Snap-fold</b> every hand outside your range. Volume is your edge.</li><li><b>No reads.</b> Seats reshuffle every hand, so play position-based ranges.</li><li><b>Respect 3-bets and 4-bets.</b> Fast-fold pools are tight. A 4-bet at 40bb is almost always AAxx.</li><li><b>Buy in short and don't top up.</b> Check the lobby's buy-in range; effective stack is what counts.</li><li><b>All-in cash-out</b> costs a small fee every time. Use it only to protect a small bankroll or your mood.</li><li><b>Never limp.</b> Rake at low stakes punishes passive play.</li></ul>", null],
+    ["Preflop: what makes a hand good", "<ol><li><b>Aces</b>, best with a suited ace (nut flush).</li><li><b>High cards that work together</b>: AKQJ, KQJT.</li><li><b>Double-suited</b> beats single-suited beats rainbow. Three of a suit is a defect.</li><li><b>Connected</b>: rundowns like JT98. Low rundowns (6543) lose value at 40bb.</li><li><b>No danglers</b>: KQJ3's 3 is nearly a dead card.</li></ol><table><tr><th>Seat</th><th>Opens</th></tr><tr><td>UTG</td><td>~15%</td></tr><tr><td>HJ</td><td>~19%</td></tr><tr><td>CO</td><td>~25%</td></tr><tr><td>BTN</td><td>~38%</td></tr><tr><td>SB</td><td>~30%, raise or fold</td></tr></table><p>Facing an open: 3-bet aces and top double-suited broadways. Call in position with high double-suited rundowns. Fold the rest.</p>", "plopre"],
+    ["SPR: when to get it in", "<table><tr><th>Pot</th><th>SPR</th><th>Get it in with</th></tr><tr><td>3-bet pot</td><td>~1</td><td>~35%+ equity: pair + draw, two pair, sets, 9+ out draws, AA</td></tr><tr><td>Single-raised</td><td>~5</td><td>Nut hands: top set, nut straight, 13+ out wraps, nut flush draw + pair</td></tr></table><p>Why 35%: facing a 28bb shove into 25.5bb you call 28 to win 81.5, and 28 ÷ 81.5 ≈ 34%.</p><p class=\"tip\">In PLO hands run close. A pair plus a draw often has 35–45% even against a set, so in 3-bet pots you rarely fold a flop you connected with.</p>", "plocommit"],
+    ["Outs and wraps", "<p>Four hole cards make huge straight draws. Count every card that gives you a straight using <b>exactly two</b> of your cards.</p><ul><li>8 outs: an open-ender, like Hold'em.</li><li>9–12: a small wrap.</li><li>13–20: a big wrap. A 17–20 out wrap is often a favorite over top two pair.</li></ul><p>Always ask: is it the <b>nut</b> straight? The low end of a straight loses big pots.</p>", "ploouts"],
+    ["Postflop rules of thumb", "<ul><li><b>Name the nuts</b> on every street, then ask how close you are.</li><li><b>Bluff with blockers</b>: bet when you hold a card of the nuts, like the ace of the flush suit.</li><li><b>Paired boards</b>: flushes and straights lose value; full houses rule.</li><li><b>C-bet less</b> than in Hold'em, especially on low connected boards.</li><li><b>At SPR 5</b>, keep the pot small with one pair or weak two pair.</li></ul>", null],
+    ["Pool leaks to exploit", "<table><tr><th>Leak</th><th>Exploit</th></tr><tr><td>Calls too wide preflop</td><td>Value-raise strong hands, isolate limpers</td></tr><tr><td>Overvalues non-nut flushes and straights</td><td>Bet the nuts big</td></tr><tr><td>Rarely bluffs the river</td><td>Fold non-nuts to big river bets</td></tr><tr><td>Rarely 3-bets without aces</td><td>Treat a 3-bet as AAxx; fold medium hands</td></tr></table><p>Your likely leak as a Hold'em player: overvaluing one pair and top two on wet boards.</p>", null],
+    ["Your 4-week plan", "<table><tr><th>Week</th><th>Drill</th><th>At the table</th></tr><tr><td>1</td><td>Preflop to 85%+</td><td>Open or fold only; fold to 3-bets without AAxx</td></tr><tr><td>2</td><td>All-in</td><td>Note every flop all-in: was it 35%+?</td></tr><tr><td>3</td><td>Outs</td><td>Name the nuts before you bet</td></tr><tr><td>4</td><td>History</td><td>Review your 10 biggest losing hands in PokerCraft</td></tr></table><p>Later, for solver data: ProPokerTools Odds Oracle (free equity), PLO Mastermind or PLO Genius (charts), MonkerSolver (custom solves). Use them away from the table only.</p>", "history"]
+  ];
+  function renderLearn() {
+    $("learn").innerHTML = LESSONS.map(function (l, i) {
+      return "<details" + (i === 0 ? " open" : "") + '><summary><span class="n">' + (i + 1) + "</span>" + l[0] + '</summary><div class="body">' + l[1] +
+        (l[2] ? '<button class="go" data-go="' + l[2] + '">Practise this →</button>' : "") + "</div></details>";
+    }).join("");
+    $("learn").querySelectorAll(".go").forEach(function (b) { b.onclick = function () { setDrill(b.dataset.go); window.scrollTo(0, 0); }; });
+  }
+
+  // ---------- history entries ----------
+  var DRILL_NAMES = { preflop: "Preflop", facing: "Facing a raise", odds: "Pot odds", sizing: "Bet sizing", plopre: "PLO preflop", plocommit: "PLO all-in", ploouts: "PLO outs" };
+  var SIZING_NAMES = { call: "Equity to call", mdf: "Minimum defense", bluff: "River bluff share", inverse: "Pick the size" };
+  function cardText(c) { return RANKS[rankOf(c)] + SUIT_SYM[suitOf(c)]; }
+  function textOf(sel) { var el = $("table").querySelector(sel); return el ? el.textContent : ""; }
+  function makeEntry(i, ok) {
+    var group, hand = "", note = "";
+    if (q.type === "preflop") { group = q.pos + " open · " + q.label; hand = q.label; }
+    else if (q.type === "facing") { group = q.hero + " vs " + q.op + " · " + q.label; hand = q.label; }
+    else if (q.type === "odds") {
+      group = (q.street === "flop" ? "Flop all-in" : "Turn bet") + " · " + q.draw;
+      hand = q.hero.map(cardText).join(" ") + " on " + q.board.map(cardText).join(" ");
+      note = "Needed " + pct(q.need) + ", had " + pct(q.eq) + " (" + q.outs.length + " outs)";
+    } else if (q.type === "plopre") { group = "PLO " + q.pos + " open · " + handText(q.cards); hand = handText(q.cards); note = "Score " + q.sc.total.toFixed(1) + ", needed " + PLO_OPEN[q.pos].t; }
+    else if (q.type === "plocommit") {
+      group = "PLO all-in · " + q.heroDesc + " vs " + q.vilDesc;
+      hand = handText(q.hero) + " vs " + handText(q.vil) + " on " + handText(q.board);
+      note = "Needed " + pct(q.need) + ", had " + pct(q.eq);
+    } else if (q.type === "ploouts") { group = "PLO outs · " + q.outs.length + " outs"; hand = handText(q.hero) + " on " + handText(q.board); }
+    else group = SIZING_NAMES[q.kind];
+    return {
+      id: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8), ts: Date.now(),
+      drill: q.type, ok: ok, close: !!q.close, group: group, hand: hand, note: note,
+      spot: (textOf(".eyebrow") + " · " + textOf(".prompt")).trim(),
+      pick: curAnswers[i] ? curAnswers[i].label : String(i), correct: curAnswers[q.correct] ? curAnswers[q.correct].label : String(q.correct)
+    };
+  }
+  function recordAnswer(i, ok) {
+    var e;
+    try { e = makeEntry(i, ok); } catch (err) { dbError = err; console.error("History entry:", err); return; }
+    histAdd(e).catch(function (err) { dbError = err; console.error("History save:", err); });
+  }
+
+  // ---------- history view ----------
+  var histFilter = { drill: "all", only: "miss" }, clearArmed = false, histMsg = null;
+  function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function when(ts) { return new Date(ts).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  function setHistMsg(text, isErr) { histMsg = { text: text, err: !!isErr }; renderHistory(); }
+  function renderHistory() {
+    var h = $("history");
+    histAll().then(function (all) { drawHistory(h, all); }, function (err) {
+      h.innerHTML = '<p class="hmsg err">History is unavailable: ' + esc(err.message || err) + "</p>";
+    });
+  }
+  function drawHistory(h, all) {
+    all.sort(function (a, b) { return b.ts - a.ts; });
+    var misses = all.filter(function (e) { return !e.ok; });
+    var tiles = '<div><b>' + all.length + "</b>decisions</div><div><b>" + misses.length + "</b>mistakes</div>";
+    Object.keys(DRILL_NAMES).forEach(function (d) {
+      var n = 0, r = 0; all.forEach(function (e) { if (e.drill === d) { n++; if (e.ok) r++; } });
+      tiles += "<div><b>" + (n ? Math.round(100 * r / n) + "%" : "–") + "</b>" + DRILL_NAMES[d] + " · " + n + "</div>";
+    });
+    // Repeat leaks: spots you got wrong more than once matter most
+    var groups = {};
+    all.forEach(function (e) {
+      var k = e.drill + "|" + e.group, g = groups[k] || (groups[k] = { e: e, seen: 0, miss: 0, last: null });
+      g.seen++; if (!e.ok) { g.miss++; if (!g.last) g.last = e; }
+    });
+    var leaks = Object.keys(groups).map(function (k) { return groups[k]; }).filter(function (g) { return g.miss > 0; })
+      .sort(function (a, b) { return b.miss - a.miss || b.miss / b.seen - a.miss / a.seen || b.last.ts - a.last.ts; }).slice(0, 10);
+    var shown = all.filter(function (e) {
+      return (histFilter.drill === "all" || e.drill === histFilter.drill) && (histFilter.only === "all" || !e.ok);
+    }).slice(0, 150);
+    var msg = histMsg ? '<p class="hmsg' + (histMsg.err ? " err" : "") + '">' + esc(histMsg.text) + "</p>" : "";
+    if (dbError) msg += '<p class="hmsg err">Last save failed: ' + esc(dbError.message || dbError) + "</p>";
+    h.innerHTML =
+      '<div class="hpanel"><h2>Your history</h2><div class="hsum">' + tiles + "</div>" +
+        '<div class="hactions"><button class="primary" id="h-export">Export backup</button>' +
+        '<label class="btn" for="h-import">Import backup</label><input type="file" id="h-import" accept="application/json,.json" hidden>' +
+        '<button id="h-clear">' + (clearArmed ? "Tap again to delete all" : "Clear history") + "</button></div>" + msg +
+        '<p class="hmsg" id="h-persist"></p></div>' +
+      '<div class="hpanel"><h2>Repeat mistakes</h2>' + (leaks.length ? '<ul class="hlist">' + leaks.map(function (g) {
+        return '<li><span class="mark no count">×' + g.miss + '</span><span class="what">' + esc(g.e.group) + "</span>" +
+          '<span class="meta">' + DRILL_NAMES[g.e.drill] + " · wrong " + g.miss + " of " + g.seen + " · last time you picked " + esc(g.last.pick) + ", answer was " + esc(g.last.correct) + "</span></li>";
+      }).join("") + "</ul>" : '<p class="hmsg">No mistakes yet. Play some hands.</p>') + "</div>" +
+      '<div class="hpanel"><h2>Decisions</h2><div class="filters">' +
+        '<label><select id="h-drill"><option value="all">All drills</option>' + Object.keys(DRILL_NAMES).map(function (d) {
+          return '<option value="' + d + '"' + (histFilter.drill === d ? " selected" : "") + ">" + DRILL_NAMES[d] + "</option>"; }).join("") + "</select></label>" +
+        '<label><input type="checkbox" id="h-only"' + (histFilter.only === "miss" ? " checked" : "") + "> Mistakes only</label></div>" +
+        (shown.length ? '<ul class="hlist">' + shown.map(function (e) {
+          var cls = e.ok ? (e.close ? "close" : "ok") : "no";
+          return '<li><span class="mark ' + cls + '">' + (e.ok ? "✓" : "✗") + '</span><span class="what">' + esc(e.group) + (e.hand && /^(odds|plocommit|ploouts)$/.test(e.drill) ?" · " + esc(e.hand) : "") + "</span>" +
+            '<span class="meta">' + when(e.ts) + " · you: " + esc(e.pick) + (e.ok ? "" : " · answer: " + esc(e.correct)) + (e.note ? " · " + esc(e.note) : "") + "</span></li>";
+        }).join("") + "</ul>" : '<p class="hmsg">Nothing to show for this filter.</p>') +
+        (shown.length === 150 ? '<p class="hmsg">Showing the latest 150. Export to see everything.</p>' : "") + "</div>";
+
+    $("h-drill").onchange = function (ev) { histFilter.drill = ev.target.value; renderHistory(); };
+    $("h-only").onchange = function (ev) { histFilter.only = ev.target.checked ? "miss" : "all"; renderHistory(); };
+    $("h-export").onclick = function () { exportHistory(all); };
+    $("h-import").onchange = function (ev) { var f = ev.target.files[0]; if (f) importHistory(f); ev.target.value = ""; };
+    $("h-clear").onclick = function () {
+      if (!clearArmed) { clearArmed = true; renderHistory(); setTimeout(function () { clearArmed = false; if (drill === "history") renderHistory(); }, 3000); return; }
+      clearArmed = false;
+      histClear().then(function () { setHistMsg("History cleared."); }, function (err) { setHistMsg("Could not clear history: " + (err.message || err), true); });
+    };
+    if (navigator.storage && navigator.storage.persisted) {
+      navigator.storage.persisted().then(function (p) {
+        var el = $("h-persist"); if (el) el.textContent = p ? "Storage is persistent on this device." : "Your browser may clear this data if space runs low. Export a backup now and then.";
+      }, function (err) { console.warn("storage.persisted:", err); });
+    }
+  }
+  function exportHistory(all) {
+    var json = JSON.stringify({ app: "holdem-drill-room", version: 1, exported: new Date().toISOString(), entries: all }, null, 1);
+    var name = "drill-room-history-" + new Date().toISOString().slice(0, 10) + ".json";
+    var file;
+    try { file = new File([json], name, { type: "application/json" }); } catch (e) { file = null; }
+    // On phones the share sheet is the reliable way to save to Files or Drive; desktops get a normal download.
+    if (file && navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad|Macintosh/.test(navigator.userAgent) && "ontouchend" in document) {
+      navigator.share({ files: [file], title: name }).then(function () { setHistMsg("Exported " + all.length + " decisions."); }, function (err) {
+        if (err && err.name === "AbortError") return;
+        setHistMsg("Share failed: " + (err.message || err), true);
+      });
+      return;
+    }
+    var url = URL.createObjectURL(new Blob([json], { type: "application/json" })), a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    setHistMsg("Exported " + all.length + " decisions to " + name + ".");
+  }
+  function validEntry(e) {
+    return e && typeof e.id === "string" && typeof e.ts === "number" && DRILL_NAMES[e.drill] && typeof e.ok === "boolean" && typeof e.group === "string";
+  }
+  function importHistory(file) {
+    file.text().then(function (text) {
+      var data = JSON.parse(text);
+      var list = Array.isArray(data) ? data : data && data.entries;
+      if (!Array.isArray(list)) throw new Error("This file is not a Drill Room backup.");
+      var good = list.filter(validEntry);
+      return histPutMany(good).then(function () {
+        setHistMsg("Imported " + good.length + " decisions" + (good.length < list.length ? " (skipped " + (list.length - good.length) + " invalid)" : "") + ". Duplicates were merged.");
+      });
+    }).catch(function (err) { setHistMsg("Import failed: " + (err.message || err), true); });
+  }
+
+  // ---------- flow ----------
+  function newQuestion() {
+    answered = false;
+    $("feedback").hidden = true;
+    ({ preflop: newPreflop, facing: newFacing, odds: newOdds, sizing: newSizing, plopre: newPloPre, plocommit: newPloCommit, ploouts: newPloOuts })[drill]();
+  }
+  var EXPLAIN = { preflop: explainPreflop, facing: explainFacing, odds: explainOdds, sizing: explainSizing, plopre: explainPloPre, plocommit: explainPloCommit, ploouts: explainPloOuts };
+  function answer(i) {
+    if (answered) return;
+    answered = true;
+    var ok = i === q.correct || !!q.close;
+    var s = st(drill); s.seen++;
+    if (ok) { s.right++; s.streak++; s.best = Math.max(s.best, s.streak); } else s.streak = 0;
+    save("hdr-stats", stats);
+    recordAnswer(i, ok);
+    document.querySelectorAll("#answers button").forEach(function (b, j) {
+      b.disabled = true;
+      if (j === q.correct) b.classList.add("right");
+      else if (j === i) b.classList.add("wrong");
+    });
+    var fb = $("feedback");
+    fb.innerHTML = EXPLAIN[q.type](ok) +
+      '<button class="next" id="next">Next hand <kbd style="opacity:.7;font:500 11px var(--f-mono)">Space</kbd></button>';
+    fb.hidden = false;
+    $("next").onclick = newQuestion;
+    renderStats();
+  }
+  // ---------- games and tabs ----------
+  var GAMES = {
+    nlh: { title: "Hold'em <span>Drill Room</span>", sub: "Fast-fold 6-max cash · micro stakes · 100bb", first: "preflop", tabs: [
+      ["preflop", "Preflop", "Open or fold"], ["facing", "Facing a raise", "3-bet, call, fold"], ["odds", "Pot odds", "Call or fold a draw"],
+      ["sizing", "Bet sizing", "The math behind sizes"], ["history", "History", "Your mistakes"]] },
+    plo: { title: "PLO <span>Drill Room</span>", sub: "Rush & Cash · 6-max · 40bb stacks", first: "learn", tabs: [
+      ["learn", "Learn", "8 short lessons"], ["plopre", "Preflop", "Open or fold"], ["plocommit", "All-in", "Call a flop shove"],
+      ["ploouts", "Outs", "Count wraps"], ["history", "History", "Your mistakes"]] }
+  };
+  var game = load("hdr-game", "nlh");
+  if (!GAMES[game]) game = "nlh";
+  function setGame(g) {
+    game = g; save("hdr-game", g);
+    var G = GAMES[g];
+    $("title").innerHTML = G.title; $("subtitle").textContent = G.sub;
+    $("foot-plo").hidden = g !== "plo"; $("foot-nlh").hidden = g === "plo";
+    document.querySelectorAll(".game button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.game === g ? "true" : "false"); });
+    $("tabs").innerHTML = G.tabs.map(function (t) {
+      return '<button role="tab" data-drill="' + t[0] + '" aria-selected="false">' + t[1] + "<small>" + t[2] + "</small></button>";
+    }).join("");
+    $("tabs").querySelectorAll("button").forEach(function (b) { b.onclick = function () { setDrill(b.dataset.drill); }; });
+    var saved = load("hdr-drill-" + g, g === "nlh" ? load("hdr-drill", G.first) : G.first);
+    setDrill(G.tabs.some(function (t) { return t[0] === saved; }) ? saved : G.first);
+  }
+  document.querySelectorAll(".game button").forEach(function (b) { b.onclick = function () { if (b.dataset.game !== game) setGame(b.dataset.game); }; });
+
+  function setDrill(d) {
+    drill = d;
+    document.querySelectorAll(".tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.drill === d ? "true" : "false"); });
+    save("hdr-drill-" + game, d);
+    var hist = d === "history", learn = d === "learn", page = hist || learn;
+    ["stats", "table", "answers"].forEach(function (id) { $(id).hidden = page; });
+    $("history").hidden = !hist; $("learn").hidden = !learn;
+    if (page) { $("filters").hidden = true; $("feedback").hidden = true; }
+    if (hist) { histMsg = null; renderHistory(); return; }
+    if (learn) { renderLearn(); return; }
+    renderStats(); renderFilters(); newQuestion();
+  }
+  var KEYMAP = { preflop: { R: 0, F: 1 }, facing: { T: 0, "3": 0, C: 1, F: 2 }, odds: { C: 0, F: 1 }, plopre: { R: 0, F: 1 }, plocommit: { C: 0, F: 1 } };
+  document.addEventListener("keydown", function (e) {
+    if (drill === "history" || drill === "learn" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.metaKey || e.ctrlKey) return;
+    var k = e.key.toUpperCase();
+    if (answered && (k === " " || k === "ENTER" || k === "N")) { e.preventDefault(); newQuestion(); return; }
+    if (answered) return;
+    var map = KEYMAP[drill] || { "1": 0, "2": 1, "3": 2, "4": 3 };
+    if (k in map) answer(map[k]);
+  });
+  setGame(game);
+
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(function (err) { console.error("Offline mode unavailable:", err); });
+  }
+})();
+</script>
+</body>
+</html>
