@@ -87,6 +87,16 @@ h1 span { color: var(--brass); }
 @media (max-width: 540px) { .tabs button { font-size: 13px; padding: 10px 2px; } .tabs button small { display: none; } }
 .seat.raiser { opacity: 1; border-color: var(--brass); }
 .grid div.tb { background: var(--brass); color: var(--brass-ink); }
+.tabs.six { grid-template-columns: repeat(6, 1fr); }
+@media (max-width: 640px) { .tabs.six { grid-template-columns: repeat(3, 1fr); } }
+.vtag { font-size: 13px; background: rgba(0,0,0,.18); border-radius: 10px; padding: 7px 12px; max-width: 46ch; }
+.plog { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; opacity: .9; max-width: 46ch; }
+.plog b { font-family: var(--f-mono); font-weight: 600; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin-right: 4px; opacity: .8; }
+.rangetab th.ev { text-align: right; }
+.answers.three { grid-template-columns: repeat(3, 1fr); }
+.answers.three button { font-size: 15px; padding: 14px 6px; }
+.rangetab td.ev { font-family: var(--f-mono); white-space: nowrap; text-align: right; }
+.feedback .small { font-size: 13px; color: var(--muted); }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
 
 .stats { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; font-size: 13px; color: var(--muted); }
@@ -230,7 +240,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
   <section class="history" id="history" hidden></section>
   <section class="learn" id="learn" hidden></section>
 
-  <footer id="foot-plo" hidden>A study tool for practice away from the table, never during play. PLO preflop answers come from Drill Room's own point count (high cards, pairs, suits, connectedness, danglers), calibrated over all 270,725 starting hands so each position opens about the share shown. It is a teaching heuristic, not a solver chart. In the All-in drill the villain's cards stay hidden until you decide. Equity against their range is estimated from about 150 sampled hands; equity against the hand they show is exact over every turn and river.</footer>
+  <footer id="foot-plo" hidden>A study tool for practice away from the table, never during play. PLO preflop answers come from Drill Room's own point count (high cards, pairs, suits, connectedness, danglers), calibrated over all 270,725 starting hands so each position opens about the share shown. It is a teaching heuristic, not a solver chart. In the All-in drill the villain's cards stay hidden until you decide. Equity against their range is estimated from about 150 sampled hands; equity against the hand they show is exact over every turn and river. The Postflop drill uses a simple opponent model (bet, call and raise frequencies per type) and scores each line by EV against that range: a heuristic, not solver output.</footer>
   <footer id="foot-nlh">A study tool for practice away from the table. Opening ranges and the button-vs-cutoff chart come from Poker Skill's free preflop charts (pokerskill.com/charts/preflop/, updated September 29, 2026), which are simplified teaching ranges. The other facing-a-raise charts are Drill Room's own simplified baseline. Pot-odds spots assume you win when you hit your draw and lose when you miss.</footer>
 </div>
 
@@ -490,6 +500,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
 
   function setAnswers(list) {
     curAnswers = list;
+    $("answers").classList.toggle("three", list.length === 3);
     $("answers").innerHTML = list.map(function (a, i) {
       return '<button id="ans-' + i + '" data-i="' + i + '">' + a.label + (a.key ? "<kbd>" + a.key + "</kbd>" : "") + "</button>";
     }).join("");
@@ -881,6 +892,272 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
       "<p>In PLO, 9+ straight outs is a wrap and the most is 20. Check whether your outs make the <b>nut</b> straight before putting in stacks.</p>";
   }
 
+  // ---------- PLO optimized postflop play: multi-street lines vs an opponent type ----------
+  // A heuristic model, not solver output. Villain's range is sampled from their preflop range, then reweighted
+  // by every action they take. Each option is scored by EV against that range; calls assume the rest checks down.
+  var VTYPES = {
+    agg: { name: "Aggressive", blurb: "Bets most hands when checked to, bluffs included, and raises draws.", pre: 13.1,
+      bet: { strong: 0.85, draw: 0.85, pair: 0.6, air: 0.5 },
+      vsBet: { strong: [0, 0.35, 0.65], draw: [0.1, 0.45, 0.45], pair: [0.35, 0.55, 0.1], air: [0.75, 0.1, 0.15] },
+      callJam: { strong: 1, draw: 0.85, pair: 0.45, air: 0.05 } },
+    pas: { name: "Passive", blurb: "Calls a lot, but rarely bets or raises without a strong hand.", pre: 12,
+      bet: { strong: 0.45, draw: 0.15, pair: 0.1, air: 0.05 },
+      vsBet: { strong: [0, 0.8, 0.2], draw: [0.1, 0.88, 0.02], pair: [0.2, 0.8, 0], air: [0.6, 0.4, 0] },
+      callJam: { strong: 1, draw: 0.75, pair: 0.55, air: 0.1 } },
+    tight: { name: "Tight", blurb: "Plays few hands, bets when strong and folds weak hands to pressure.", pre: 15.5,
+      bet: { strong: 0.8, draw: 0.45, pair: 0.3, air: 0.1 },
+      vsBet: { strong: [0, 0.4, 0.6], draw: [0.25, 0.55, 0.2], pair: [0.6, 0.4, 0], air: [1, 0, 0] },
+      callJam: { strong: 1, draw: 0.55, pair: 0.15, air: 0 } }
+  };
+  var POST_SPOTS = [
+    { name: "Single-raised pot", pre: "BTN opens 3.5bb, you call in the big blind", pot: 7.5, stack: 36.5, heroIn: 3.5, vAdd: 0, hMin: 12 },
+    { name: "3-bet pot", pre: "BTN opens 3.5bb, you 3-bet to 12bb from the small blind, BTN calls", pot: 25, stack: 28, heroIn: 12, vAdd: 2, hMin: 16.5 }
+  ];
+  var STREETS = ["Flop", "Turn", "River"], CLS_NAMES = { strong: "two pair or better", draw: "a draw", pair: "one pair", air: "nothing" };
+  var POST_HANDS = 120, POST_RUNS = 25;
+  function half(x) { return Math.round(x * 2) / 2; }
+  function boardPaired(board) { var seen = {}; return board.some(function (c) { if (seen[c >> 2]) return true; seen[c >> 2] = 1; return false; }); }
+  function postClass(h, board) {
+    var k = catOf(bestPlo(h, board));
+    if (boardPaired(board) ? k >= 3 : k >= 2) return "strong";
+    if (board.length < 5 && (flushDraw(h, board) || straightOuts(h, board, h.concat(board)).length >= 8)) return "draw";
+    var br = board.map(rankOf), top = Math.max.apply(null, br), hr = h.map(rankOf);
+    var paired = hr.some(function (r) { return br.indexOf(r) >= 0; }) || hr.some(function (r, i) { return r > top && hr.indexOf(r) !== i; });
+    return paired ? "pair" : "air";
+  }
+  // Hero's equity vs one hand: exact on turn and river, sampled on the flop
+  function eqVs(hero, vil, board) {
+    var rest = unseen(hero.concat(vil, board)), s = 0, n = 0;
+    function cmp(b) { var a = bestPlo(hero, b), v = bestPlo(vil, b); s += a > v ? 1 : a === v ? 0.5 : 0; n++; }
+    if (board.length === 5) cmp(board);
+    else if (board.length === 4) rest.forEach(function (c) { cmp(board.concat([c])); });
+    else for (var r = 0; r < POST_RUNS; r++) {
+      var i = rnd(rest.length), j = rnd(rest.length - 1); if (j >= i) j++;
+      cmp(board.concat([rest[i], rest[j]]));
+    }
+    return s / n;
+  }
+  function postPrep(h) {
+    h.range.forEach(function (r) {
+      if (r.w > 0 && h.board.some(function (c) { return r.h.indexOf(c) >= 0; })) r.w = 0;
+      if (r.w > 0) { r.cls = postClass(r.h, h.board); r.e = eqVs(h.hero, r.h, h.board); }
+    });
+  }
+  // Villain sizes down at low SPR (half pot) so a check-raise all-in stays possible
+  function vBetSize(P, S) { var b = half(P * (S < 2 * P ? 0.5 : 0.75)); return b >= 0.6 * S ? S : b; }
+  function heroBetSize(P, S) { return S <= 1.5 * P ? S : P; }
+  // Sum fn(r) * r.w over the live range
+  function rsum(h, fn) { var t = 0; h.range.forEach(function (r) { if (r.w > 0) t += r.w * fn(r); }); return t; }
+  function allinEV(r, P, S, c) { return (1 - c) * P + c * (r.e * (P + 2 * S) - S); }
+  // EV of every option at this node, in bb, from now (money already in the pot counts as won or lost from here)
+  function postOptions(h) {
+    var T = VTYPES[h.vt], P = h.pot, S = h.stack, W = rsum(h, function () { return 1; }), n = h.node, opts = [];
+    function avg(fn) { return rsum(h, fn) / W; }
+    if (n.kind === "first") {
+      var B = heroBetSize(P, S), allin = B >= S, bet;
+      if (allin) bet = { label: "All-in " + bb(S), act: "allin", ev: avg(function (r) { return allinEV(r, P, S, T.callJam[r.cls]); }) };
+      else {
+        var A = rsum(h, function (r) { return T.vsBet[r.cls][2] * (r.e * (P + 2 * S) - S); }), F = rsum(h, function (r) { return T.vsBet[r.cls][2] * -B; });
+        bet = { label: "Bet pot " + bb(B), act: "bet", B: B, callRaise: A >= F,
+          ev: (rsum(h, function (r) { var v = T.vsBet[r.cls]; return v[0] * P + v[1] * (r.e * (P + 2 * B) - B); }) + Math.max(A, F)) / W };
+      }
+      var VB = vBetSize(P, S), f = function (r) { return h.street === 2 && r.cls === "draw" ? 0 : T.bet[r.cls]; };
+      var plans = [{ plan: "fold", v: 0 }, { plan: "call", v: rsum(h, function (r) { return f(r) * (VB >= S ? r.e * (P + 2 * S) - S : r.e * (P + 2 * VB) - VB); }) }];
+      if (VB < S) plans.push({ plan: "raise", v: rsum(h, function (r) { var c = T.callJam[r.cls]; return f(r) * ((1 - c) * (P + VB) + c * (r.e * (P + 2 * S) - S)); }) });
+      var best = plans.reduce(function (a, b) { return b.v > a.v ? b : a; });
+      var chk = { label: "Check", act: "check", plan: best.plan, plans: plans, VB: VB,
+        ev: (rsum(h, function (r) { return (1 - f(r)) * r.e * P; }) + best.v) / W };
+      opts = [chk, bet];
+    } else if (n.kind === "facebet") {
+      var b = n.B, need = b / (P + b + b);
+      opts = [{ label: "Fold", act: "fold", ev: 0 },
+        { label: (b >= S ? "Call all-in " : "Call ") + bb(b), act: "call", need: need,
+          ev: avg(function (r) { return b >= S ? r.e * (P + 2 * S) - S : r.e * (P + 2 * b) - b; }) }];
+      // P here is the pot before villain's bet
+      if (b < S) opts.push({ label: "Raise all-in", act: "raise", ev: avg(function (r) { var c = T.callJam[r.cls]; return (1 - c) * (P + b) + c * (r.e * (P + 2 * S) - S); }) });
+    } else { // facejam: villain raised all-in over hero's bet n.B; P is the pot before hero's bet
+      opts = [{ label: "Fold", act: "fold", ev: 0 },
+        { label: "Call " + bb(S - n.B), act: "call", need: (S - n.B) / (P + 2 * S), ev: avg(function (r) { return r.e * (P + 2 * S) - (S - n.B); }) }];
+    }
+    return opts;
+  }
+  function rangeMix(h, wfn) {
+    var t = { strong: 0, draw: 0, pair: 0, air: 0 }, all = 0;
+    h.range.forEach(function (r) { if (r.w > 0) { var x = r.w * (wfn ? wfn(r) : 1); t[r.cls] += x; all += x; } });
+    if (all) for (var k in t) t[k] /= all;
+    return t;
+  }
+  function eqOver(h, wfn) { var a = rsum(h, wfn), b = rsum(h, function (r) { return r.e * wfn(r); }); return a ? b / a : 0; }
+
+  function newPloPost() {
+    var spot = pick(POST_SPOTS), vt = pick(Object.keys(VTYPES)), T = VTYPES[vt], want = pick(["strong", "draw", "draw", "pair", "strong"]), hero, flop;
+    for (var k = 0; k < 3000; k++) {
+      var deck = shuffle(unseen([]));
+      hero = sortHand(deck.slice(0, 4)); flop = sortHand(deck.slice(4, 7));
+      if (ploScore(hero).total >= spot.hMin && postClass(hero, flop) === want) break;
+    }
+    var rest = unseen(hero.concat(flop)), range = [], min = T.pre + spot.vAdd;
+    for (k = 0; k < 60000 && range.length < POST_HANDS; k++) {
+      var vh = shuffle(rest.slice()).slice(0, 4);
+      if (ploScore(vh).total >= min) range.push({ h: vh, w: 1 });
+    }
+    var h = { spot: spot, vt: vt, hero: hero, board: flop, range: range, vil: range[rnd(range.length)], pot: spot.pot, stack: spot.stack,
+      heroIn: spot.heroIn, street: 0, log: [], node: { kind: "first" } };
+    h.vil.real = true;
+    postPrep(h);
+    showPostNode(h);
+  }
+  function postLogHTML(h) {
+    return '<div class="plog">' + ["<span><b>Pre</b> " + h.spot.pre + "</span>"].concat(h.log.map(function (l) { return "<span>" + l + "</span>"; })).join("") + "</div>";
+  }
+  function showPostNode(h) {
+    var opts = postOptions(h), best = 0;
+    opts.forEach(function (o, i) { if (o.ev > opts[best].ev) best = i; });
+    var tol = Math.max(0.4, 0.03 * h.pot), ok = [];
+    opts.forEach(function (o, i) { if (opts[best].ev - o.ev <= tol) ok.push(i); });
+    var n = h.node, desc = describePlo(h.hero, h.board), T = VTYPES[h.vt], prompt;
+    if (n.kind === "first") prompt = "You're first to act with " + desc + ". What's your play?";
+    else if (n.kind === "facebet") prompt = "Villain " + (n.B >= h.stack ? "goes all-in for " : "bets ") + bb(n.B) + " into " + bb(h.pot) + ". You have " + desc + ".";
+    else prompt = "Villain raises all-in over your bet. You have " + desc + ". Call or fold?";
+    var potNow = n.kind === "first" ? h.pot : n.kind === "facebet" ? h.pot + n.B : h.pot + n.B + h.stack;
+    q = { type: "plopost", h: h, opts: opts, correct: best, okSet: ok, close: false };
+    $("table").innerHTML =
+      '<div class="eyebrow">PLO · ' + h.spot.name + " · " + STREETS[h.street] + "</div>" +
+      '<div class="vtag"><b>' + T.name + " villain</b> · " + T.blurb + "</div>" +
+      '<div class="who">Villain (BTN) · cards hidden</div><div class="cards">' + [0, 1, 2, 3].map(function () { return '<div class="card back"></div>'; }).join("") + "</div>" +
+      '<div class="cards">' + h.board.map(function (c) { return cardHTML(c); }).join("") + "</div>" +
+      postLogHTML(h) +
+      '<div class="potline"><span class="chip">Pot ' + bb(potNow) + '</span><span class="chip">Behind ' + bb(h.stack) + "</span></div>" +
+      '<div class="cards">' + h.hero.map(function (c) { return cardHTML(c, "big"); }).join("") + "</div>" +
+      '<p class="prompt">' + prompt + "</p>";
+    setAnswers(opts.map(function (o, i) { return { label: o.label, key: String(i + 1) }; }));
+  }
+  function signed(x) { return (x >= 0 ? "+" : "−") + bb(Math.abs(x)); }
+  function why(h, o, opts) {
+    var T = VTYPES[h.vt], n = h.node, P = h.pot, S = h.stack, eqAll = eqOver(h, function () { return 1; });
+    if (n.kind === "first") {
+      var f = function (r) { return T.bet[r.cls]; }, betFreq = rsum(h, f) / rsum(h, function () { return 1; });
+      if (o.act === "check") {
+        var mixB = rangeMix(h, f), weak = mixB.air + mixB.pair, eqB = eqOver(h, f);
+        if (o.plan === "raise") {
+          var c = function (r) { return f(r) * T.callJam[r.cls]; }, fold = 1 - rsum(h, c) / rsum(h, f);
+          return "Check to induce, then go all-in. This villain bets about <b>" + pct(betFreq, 0) + "</b> of their range when you check, and <b>" + pct(weak, 0) +
+            "</b> of those bets are bluffs or weak pairs. Your raise wins their bet when they fold (about " + pct(fold, 0) + ") and you have <b>" + pct(eqOver(h, c), 0) +
+            "</b> when they call. A lead would fold out exactly the hands that bet into you.";
+        }
+        if (o.plan === "call") return "Check and call. Against the hands that bet you have <b>" + pct(eqB, 0) + "</b>, enough for the price, but a raise mostly gets called by hands that beat you." +
+          (betFreq < 0.35 ? " This villain rarely bets, so you also see a lot of free cards." : "");
+        return "Check and fold to a bet. You have <b>" + pct(eqAll, 0) + "</b> against the whole range and only <b>" + pct(eqB, 0) + "</b> against the hands that bet. Betting gets called or raised by better hands.";
+      }
+      var callW = o.act === "allin" ? function (r) { return T.callJam[r.cls]; } : function (r) { return T.vsBet[r.cls][1] + T.vsBet[r.cls][2]; };
+      var cont = rsum(h, callW) / rsum(h, function () { return 1; });
+      return (o.act === "allin" ? "Shove first." : "Lead out.") + " This villain only bets <b>" + pct(betFreq, 0) + "</b> when checked to" +
+        (betFreq < 0.5 ? ", so checking gives free cards and wins little." : ", but they continue too often with weak hands to trap.") +
+        " They fold <b>" + pct(1 - cont, 0) + "</b> to your " + (o.act === "allin" ? "shove" : "bet") + ", and when they continue you have <b>" + pct(eqOver(h, callW), 0) + "</b>.";
+    }
+    if (n.kind === "facebet") {
+      var need = n.B / (P + 2 * n.B);
+      if (o.act === "raise") {
+        var cj = function (r) { return T.callJam[r.cls]; }, fr = 1 - rsum(h, cj) / rsum(h, function () { return 1; });
+        return "Raise all-in. They fold about <b>" + pct(fr, 0) + "</b> of their betting range, and you have <b>" + pct(eqOver(h, cj), 0) + "</b> when called. Fold equity plus your hand beats just calling.";
+      }
+      if (o.act === "call") return "Call. You need <b>" + pct(need, 0) + "</b> and have <b>" + pct(eqAll, 0) + "</b> against their betting range." + (n.B < S ? " Raising folds out their bluffs and gets called by better." : "");
+      return "Fold. You need <b>" + pct(need, 0) + "</b> but have only <b>" + pct(eqAll, 0) + "</b> against the hands this villain bets with.";
+    }
+    var needJ = (S - n.B) / (P + 2 * S);
+    return (o.act === "call" ? "Call. " : "Fold. ") + "You need <b>" + pct(needJ, 0) + "</b> and have <b>" + pct(eqAll, 0) + "</b> against the hands that raise all-in here.";
+  }
+  function planText(o) { return o.act === "check" ? "Check, then " + o.plan + (o.plan === "raise" ? " all-in" : "") + " if they bet" : o.label; }
+  // Plays out hero's choice with villain's actual hand; returns what happened and sets h.next or h.done
+  function postAdvance(h, o) {
+    var T = VTYPES[h.vt], v = h.vil, P = h.pot, S = h.stack, st = STREETS[h.street], n = h.node, roll = Math.random(), msg;
+    function reweight(fn) { h.range.forEach(function (r) { if (r.w > 0) r.w *= fn(r); }); }
+    function nextStreet() {
+      if (h.street === 2) return showdown();
+      var used = h.hero.concat(h.vil.h, h.board);
+      h.board = h.board.concat([pick(unseen(used))]); h.street++; h.node = { kind: "first" };
+      postPrep(h); h.next = true;
+      return " " + STREETS[h.street] + " next.";
+    }
+    function allIn() { h.pot += 2 * S; h.heroIn += S; h.stack = 0; return showdown(); }
+    function win(txt) { h.done = { net: h.pot - h.heroIn, txt: txt }; return ""; }
+    function showdown() {
+      var used = h.hero.concat(h.vil.h, h.board), more = shuffle(unseen(used)).slice(0, 5 - h.board.length);
+      h.board = h.board.concat(more);
+      var a = bestPlo(h.hero, h.board), b = bestPlo(h.vil.h, h.board);
+      var res = a > b ? h.pot - h.heroIn : a === b ? h.pot / 2 - h.heroIn : -h.heroIn;
+      h.done = { net: res, txt: a > b ? "You win at showdown." : a === b ? "Split pot." : "Villain wins at showdown.", sd: true };
+      return "";
+    }
+    h.next = false;
+    if (n.kind === "first" && o.act === "check") {
+      var VB = vBetSize(P, S), f = T.bet[v.cls];
+      if (roll < f) {
+        reweight(function (r) { return T.bet[r.cls]; });
+        h.log.push("<b>" + st + "</b> You check, villain " + (VB >= S ? "shoves " : "bets ") + bb(VB));
+        h.node = { kind: "facebet", B: VB }; h.next = true;
+        return "Villain " + (VB >= S ? "goes all-in." : "bets " + bb(VB) + ".");
+      }
+      reweight(function (r) { return 1 - T.bet[r.cls]; });
+      h.log.push("<b>" + st + "</b> Check, check");
+      return "Villain checks behind." + nextStreet();
+    }
+    if (n.kind === "first" && o.act === "allin") {
+      h.log.push("<b>" + st + "</b> You shove " + bb(S));
+      if (roll < T.callJam[v.cls]) return "Villain calls." + allIn();
+      h.heroIn += S; h.pot += S; h.stack = 0; return "Villain folds." + win("Villain folds.");
+    }
+    if (n.kind === "first") {
+      var vs = T.vsBet[v.cls];
+      h.pot += o.B; h.heroIn += o.B;
+      if (roll < vs[0]) { h.log.push("<b>" + st + "</b> You bet " + bb(o.B) + ", villain folds"); return "Villain folds." + win("Villain folds."); }
+      if (roll < vs[0] + vs[1]) {
+        reweight(function (r) { return T.vsBet[r.cls][1]; });
+        h.pot += o.B; h.stack -= o.B; h.log.push("<b>" + st + "</b> You bet " + bb(o.B) + ", villain calls");
+        return "Villain calls." + nextStreet();
+      }
+      reweight(function (r) { return T.vsBet[r.cls][2]; });
+      h.pot -= o.B; h.heroIn -= o.B; // node math uses the pot before hero's bet
+      h.log.push("<b>" + st + "</b> You bet " + bb(o.B) + ", villain raises all-in");
+      h.node = { kind: "facejam", B: o.B }; h.next = true;
+      return "Villain raises all-in.";
+    }
+    if (n.kind === "facebet") {
+      if (o.act === "fold") { h.done = { net: -h.heroIn, txt: "You fold." }; return ""; }
+      if (o.act === "call") {
+        if (n.B >= S) return allIn();
+        h.pot += 2 * n.B; h.heroIn += n.B; h.stack -= n.B; h.log[h.log.length - 1] += ", you call";
+        return nextStreet();
+      }
+      h.log[h.log.length - 1] += ", you raise all-in";
+      if (roll < T.callJam[v.cls]) return "Villain calls." + allIn();
+      h.pot += n.B + S; h.heroIn += S; return "Villain folds." + win("Villain folds to your raise.");
+    }
+    // facejam
+    if (o.act === "fold") { h.done = { net: -(h.heroIn + n.B), txt: "You fold." }; return ""; }
+    h.log[h.log.length - 1] += ", you call";
+    return allIn();
+  }
+  function explainPloPost(ok) {
+    var h = q.h, o = q.opts, best = o[q.correct], mine = o[q.picked], close = ok && q.picked !== q.correct;
+    var verdict = '<p class="verdict ' + (close ? "close" : ok ? "ok" : "no") + '">' + (close ? "Fine · close to the best line" : ok ? "Best line" : "Not quite · " + planText(best).toLowerCase()) + "</p>";
+    var mix = rangeMix(h);
+    var table = '<table class="rangetab"><tr><th>Line</th><th class="ev">EV</th></tr>' + o.map(function (x, i) {
+      var name = planText(x) + (i === q.picked ? " (you)" : "");
+      return "<tr><td>" + (i === q.correct ? "<b>" + name + "</b>" : name) + '</td><td class="ev">' + signed(x.ev) + "</td></tr>";
+    }).join("") + "</table>";
+    var rangeLine = "<p class=\"small\">Their range here: " + ["strong", "draw", "pair", "air"].filter(function (k) { return mix[k] >= 0.005; }).map(function (k) {
+      return CLS_NAMES[k] + " " + pct(mix[k], 0); }).join(" · ") + ".</p>";
+    var reason = why(h, best, o), happened = postAdvance(h, mine), tail = "";
+    if (h.done) {
+      tail = '<p class="who">Villain had</p><div class="cards left">' + sortHand(h.vil.h).map(function (c) { return cardHTML(c); }).join("") + "</div>" +
+        (h.done.sd ? '<div class="cards left">' + h.board.map(function (c) { return cardHTML(c, "mini"); }).join("") + "</div>" : "") +
+        "<p>" + h.done.txt + " Result: <b>" + signed(h.done.net) + "</b> for the hand. One result is luck; the EV above is what counts.</p>";
+      q.cont = null;
+    } else q.cont = function () { answered = false; $("feedback").hidden = true; showPostNode(h); };
+    return verdict + "<p>" + reason + "</p>" + table + rangeLine + (happened ? "<p><b>What happened:</b> " + happened + "</p>" : "") + tail;
+  }
+
   // ---------- PLO lessons ----------
   var LESSONS = [
     ["Why 40bb is easier", "<p>At 40bb most pots are decided on the flop. A 3-bet pot leaves about one pot behind (SPR ≈ 1), so the hard turn and river decisions of 100bb PLO mostly disappear.</p><p>You win by doing two things well: <b>picking hands preflop</b> and <b>knowing when to get it in</b>. Those are the drills in this mode.</p><p class=\"tip\">Nobody can recite solver-exact PLO charts. The preflop drill uses a point count that captures the main principles. Check it later against a solver tool.</p>", null],
@@ -889,6 +1166,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
     ["SPR: when to get it in", "<table><tr><th>Pot</th><th>SPR</th><th>Get it in with</th></tr><tr><td>3-bet pot</td><td>~1</td><td>~35%+ equity: pair + draw, two pair, sets, 9+ out draws, AA</td></tr><tr><td>Single-raised</td><td>~5</td><td>Nut hands: top set, nut straight, 13+ out wraps, nut flush draw + pair</td></tr></table><p>Why 35%: facing a 28bb shove into 25.5bb you call 28 to win 81.5, and 28 ÷ 81.5 ≈ 34%.</p><p class=\"tip\">In PLO hands run close. A pair plus a draw often has 35–45% even against a set, so in 3-bet pots you rarely fold a flop you connected with.</p>", "plocommit"],
     ["Outs and wraps", "<p>Four hole cards make huge straight draws. Count every card that gives you a straight using <b>exactly two</b> of your cards.</p><ul><li>8 outs: an open-ender, like Hold'em.</li><li>9–12: a small wrap.</li><li>13–20: a big wrap. A 17–20 out wrap is often a favorite over top two pair.</li></ul><p>Always ask: is it the <b>nut</b> straight? The low end of a straight loses big pots.</p>", "ploouts"],
     ["Postflop rules of thumb", "<ul><li><b>Name the nuts</b> on every street, then ask how close you are.</li><li><b>Bluff with blockers</b>: bet when you hold a card of the nuts, like the ace of the flush suit.</li><li><b>Paired boards</b>: flushes and straights lose value; full houses rule.</li><li><b>C-bet less</b> than in Hold'em, especially on low connected boards.</li><li><b>At SPR 5</b>, keep the pot small with one pair or weak two pair.</li></ul>", null],
+    ["Optimized postflop play", "<p>Out of position you act first, so pick a line, not just a bet. The right line depends on <b>who</b> you face:</p><table><tr><th>Villain</th><th>Strong hand or big draw</th><th>Medium hand</th></tr><tr><td>Aggressive</td><td><b>Check-raise all-in.</b> They bet bluffs and weak pairs into you; a lead folds those out.</td><td>Check and call. Let them bluff.</td></tr><tr><td>Passive</td><td><b>Lead or shove.</b> They rarely bet, but they call too much.</td><td>Bet or check-call; fold to their rare raises.</td></tr><tr><td>Tight</td><td>Lead for value, or check-raise if they bet.</td><td>Check and fold to big bets.</td></tr></table><p>The Postflop drill deals multi-street hands. Each decision is scored by expected value (EV) against the villain's range, which narrows with every action they take.</p><p class=\"tip\">This is Drill Room's own heuristic model, not solver output. The bet and call frequencies per opponent type are estimates, a call assumes the rest of the hand checks down, and a pot-limit raise that commits you is treated as all-in.</p>", "plopost"],
     ["Pool leaks to exploit", "<table><tr><th>Leak</th><th>Exploit</th></tr><tr><td>Calls too wide preflop</td><td>Value-raise strong hands, isolate limpers</td></tr><tr><td>Overvalues non-nut flushes and straights</td><td>Bet the nuts big</td></tr><tr><td>Rarely bluffs the river</td><td>Fold non-nuts to big river bets</td></tr><tr><td>Rarely 3-bets without aces</td><td>Treat a 3-bet as AAxx; fold medium hands</td></tr></table><p>Your likely leak as a Hold'em player: overvaluing one pair and top two on wet boards.</p>", null],
     ["Your 4-week plan", "<table><tr><th>Week</th><th>Drill</th><th>At the table</th></tr><tr><td>1</td><td>Preflop to 85%+</td><td>Open or fold only; fold to 3-bets without AAxx</td></tr><tr><td>2</td><td>All-in</td><td>Note every flop all-in: was it 35%+?</td></tr><tr><td>3</td><td>Outs</td><td>Name the nuts before you bet</td></tr><tr><td>4</td><td>History</td><td>Review your 10 biggest losing hands in PokerCraft</td></tr></table><p>Later, for solver data: ProPokerTools Odds Oracle (free equity), PLO Mastermind or PLO Genius (charts), MonkerSolver (custom solves). Use them away from the table only.</p>", "history"]
   ];
@@ -901,7 +1179,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
   }
 
   // ---------- history entries ----------
-  var DRILL_NAMES = { preflop: "Preflop", facing: "Facing a raise", odds: "Pot odds", sizing: "Bet sizing", plopre: "PLO preflop", plocommit: "PLO all-in", ploouts: "PLO outs" };
+  var DRILL_NAMES = { preflop: "Preflop", facing: "Facing a raise", odds: "Pot odds", sizing: "Bet sizing", plopre: "PLO preflop", plocommit: "PLO all-in", ploouts: "PLO outs", plopost: "PLO postflop" };
   var SIZING_NAMES = { call: "Equity to call", mdf: "Minimum defense", bluff: "River bluff share", inverse: "Pick the size" };
   function cardText(c) { return RANKS[rankOf(c)] + SUIT_SYM[suitOf(c)]; }
   function textOf(sel) { var el = $("table").querySelector(sel); return el ? el.textContent : ""; }
@@ -918,6 +1196,11 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
       group = "PLO all-in · " + q.heroDesc + " vs " + q.vilDesc;
       hand = handText(q.hero) + " vs " + handText(q.vil) + " on " + handText(q.board);
       note = "Needed " + pct(q.need) + ", had " + pct(q.eq);
+    } else if (q.type === "plopost") {
+      var ph = q.h, pn = { first: "first to act", facebet: "facing a bet", facejam: "facing a raise" }[ph.node.kind];
+      group = "PLO postflop · " + VTYPES[ph.vt].name + " · " + STREETS[ph.street] + " " + pn;
+      hand = handText(ph.hero) + " on " + handText(ph.board);
+      note = "Best: " + planText(q.opts[q.correct]) + " (" + signed(q.opts[q.correct].ev) + "), yours " + signed(q.opts[i].ev);
     } else if (q.type === "ploouts") { group = "PLO outs · " + q.outs.length + " outs"; hand = handText(q.hero) + " on " + handText(q.board); }
     else group = SIZING_NAMES[q.kind];
     return {
@@ -1038,36 +1321,40 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
   function newQuestion() {
     answered = false;
     $("feedback").hidden = true;
-    ({ preflop: newPreflop, facing: newFacing, odds: newOdds, sizing: newSizing, plopre: newPloPre, plocommit: newPloCommit, ploouts: newPloOuts })[drill]();
+    ({ preflop: newPreflop, facing: newFacing, odds: newOdds, sizing: newSizing, plopre: newPloPre, plocommit: newPloCommit, ploouts: newPloOuts, plopost: newPloPost })[drill]();
   }
-  var EXPLAIN = { preflop: explainPreflop, facing: explainFacing, odds: explainOdds, sizing: explainSizing, plopre: explainPloPre, plocommit: explainPloCommit, ploouts: explainPloOuts };
+  var EXPLAIN = { preflop: explainPreflop, facing: explainFacing, odds: explainOdds, sizing: explainSizing, plopre: explainPloPre, plocommit: explainPloCommit, ploouts: explainPloOuts, plopost: explainPloPost };
   function answer(i) {
     if (answered) return;
     answered = true;
-    var ok = i === q.correct || !!q.close;
+    var ok = q.okSet ? q.okSet.indexOf(i) >= 0 : i === q.correct || !!q.close;
+    q.picked = i;
+    if (q.okSet) q.close = ok && i !== q.correct;
     var s = st(drill); s.seen++;
     if (ok) { s.right++; s.streak++; s.best = Math.max(s.best, s.streak); } else s.streak = 0;
     save("hdr-stats", stats);
     recordAnswer(i, ok);
     document.querySelectorAll("#answers button").forEach(function (b, j) {
       b.disabled = true;
-      if (j === q.correct) b.classList.add("right");
+      if (j === q.correct || (j === i && ok)) b.classList.add("right");
       else if (j === i) b.classList.add("wrong");
     });
     var fb = $("feedback");
     fb.innerHTML = EXPLAIN[q.type](ok) +
-      '<button class="next" id="next">Next hand <kbd style="opacity:.7;font:500 11px var(--f-mono)">Space</kbd></button>';
+      '<button class="next" id="next">' + (q.cont ? "Continue" : "Next hand") + ' <kbd style="opacity:.7;font:500 11px var(--f-mono)">Space</kbd></button>';
     fb.hidden = false;
-    $("next").onclick = newQuestion;
+    $("next").onclick = nextStep;
     renderStats();
   }
+  function nextStep() { if (q && q.cont) q.cont(); else newQuestion(); }
   // ---------- games and tabs ----------
   var GAMES = {
     nlh: { title: "Hold'em <span>Drill Room</span>", sub: "Fast-fold 6-max cash · micro stakes · 100bb", first: "preflop", tabs: [
       ["preflop", "Preflop", "Open or fold"], ["facing", "Facing a raise", "3-bet, call, fold"], ["odds", "Pot odds", "Call or fold a draw"],
       ["sizing", "Bet sizing", "The math behind sizes"], ["history", "History", "Your mistakes"]] },
     plo: { title: "PLO <span>Drill Room</span>", sub: "Rush & Cash · 6-max · 40bb stacks", first: "learn", tabs: [
-      ["learn", "Learn", "8 short lessons"], ["plopre", "Preflop", "Open or fold"], ["plocommit", "All-in", "Call a flop shove"],
+      ["learn", "Learn", "9 short lessons"], ["plopre", "Preflop", "Open or fold"], ["plocommit", "All-in", "Call a flop shove"],
+      ["plopost", "Postflop", "Optimized lines"],
       ["ploouts", "Outs", "Count wraps"], ["history", "History", "Your mistakes"]] }
   };
   var game = load("hdr-game", "nlh");
@@ -1081,6 +1368,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
     $("tabs").innerHTML = G.tabs.map(function (t) {
       return '<button role="tab" data-drill="' + t[0] + '" aria-selected="false">' + t[1] + "<small>" + t[2] + "</small></button>";
     }).join("");
+    $("tabs").classList.toggle("six", G.tabs.length === 6);
     $("tabs").querySelectorAll("button").forEach(function (b) { b.onclick = function () { setDrill(b.dataset.drill); }; });
     var saved = load("hdr-drill-" + g, g === "nlh" ? load("hdr-drill", G.first) : G.first);
     setDrill(G.tabs.some(function (t) { return t[0] === saved; }) ? saved : G.first);
@@ -1103,7 +1391,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
   document.addEventListener("keydown", function (e) {
     if (drill === "history" || drill === "learn" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.metaKey || e.ctrlKey) return;
     var k = e.key.toUpperCase();
-    if (answered && (k === " " || k === "ENTER" || k === "N")) { e.preventDefault(); newQuestion(); return; }
+    if (answered && (k === " " || k === "ENTER" || k === "N")) { e.preventDefault(); nextStep(); return; }
     if (answered) return;
     var map = KEYMAP[drill] || { "1": 0, "2": 1, "3": 2, "4": 3 };
     if (k in map) answer(map[k]);

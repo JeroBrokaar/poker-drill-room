@@ -3,7 +3,7 @@
 A free installable web app. It works offline after the first visit and saves every decision you make on the device.
 
 ## Modes
-Switch at the top between **Hold'em · 100bb** and **PLO · 40bb** (Rush & Cash). PLO mode has Learn (8 short lessons), Preflop (open or fold, 4 cards), All-in (call a flop shove in a 3-bet pot, exact equity vs a face-up hand) and Outs (count straight outs and wraps). History is shared.
+Switch at the top between **Hold'em · 100bb** and **PLO · 40bb** (Rush & Cash). PLO mode has Learn (8 short lessons), Preflop (open or fold, 4 cards), All-in (call a flop shove in a 3-bet pot, judged against villain's range; their cards stay hidden until you decide), Postflop (optimized multi-street lines out of position against an aggressive, passive or tight villain, scored by EV against their range; a heuristic model, not solver output) and Outs (count straight outs and wraps). History is shared.
 
 ## Files
 Upload all of these to the root of a GitHub repo, keeping the `icons` folder:
