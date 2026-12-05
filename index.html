@@ -114,6 +114,11 @@ h1 span { color: var(--brass); }
 .card.big .r { font-size: 29px; }
 .card.mini { width: 30px; height: 42px; border-radius: 5px; box-shadow: none; }
 .card.mini .r { font-size: 14px; } .card.mini .s { font-size: 12px; margin-top: 1px; }
+.card.back { background: repeating-linear-gradient(45deg, #2f4a7a 0 5px, #24395f 5px 10px); border-color: #fff3; }
+.rangetab { border-collapse: collapse; font-size: 13px; width: 100%; margin: 6px 0 10px; }
+.rangetab th, .rangetab td { text-align: left; padding: 6px 8px 6px 0; border-top: 1px solid var(--line); }
+.rangetab th { font-weight: 600; color: var(--muted); border-top: 0; }
+.cards.left { justify-content: flex-start; margin: 4px 0 8px; }
 .suit-s { color: var(--s-spade); } .suit-h { color: var(--s-heart); } .suit-d { color: var(--s-diamond); } .suit-c { color: var(--s-club); }
 .potline { display: flex; gap: 10px 20px; flex-wrap: wrap; justify-content: center; font-family: var(--f-mono); font-size: 14px; }
 .chip { display: inline-flex; align-items: center; gap: 7px; }
@@ -225,7 +230,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
   <section class="history" id="history" hidden></section>
   <section class="learn" id="learn" hidden></section>
 
-  <footer id="foot-plo" hidden>A study tool for practice away from the table, never during play. PLO preflop answers come from Drill Room's own point count (high cards, pairs, suits, connectedness, danglers), calibrated over all 270,725 starting hands so each position opens about the share shown. It is a teaching heuristic, not a solver chart. All-in equities are exact against the face-up hand over every turn and river.</footer>
+  <footer id="foot-plo" hidden>A study tool for practice away from the table, never during play. PLO preflop answers come from Drill Room's own point count (high cards, pairs, suits, connectedness, danglers), calibrated over all 270,725 starting hands so each position opens about the share shown. It is a teaching heuristic, not a solver chart. In the All-in drill the villain's cards stay hidden until you decide. Equity against their range is estimated from about 150 sampled hands; equity against the hand they show is exact over every turn and river.</footer>
   <footer id="foot-nlh">A study tool for practice away from the table. Opening ranges and the button-vs-cutoff chart come from Poker Skill's free preflop charts (pokerskill.com/charts/preflop/, updated September 29, 2026), which are simplified teaching ranges. The other facing-a-raise charts are Drill Room's own simplified baseline. Pot-odds spots assume you win when you hit your draw and lose when you miss.</footer>
 </div>
 
@@ -757,46 +762,88 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
   }
 
   // ---------- PLO all-in: call a flop shove in a 3-bet pot (SPR about 1) ----------
+  // Villain's cards stay hidden until you decide. The answer is judged against villain's whole shoving range.
   var PLO_3B = [{ open: 3.5, tb: 12 }, { open: 3, tb: 10 }, { open: 3.5, tb: 11 }];
+  var VIL_3B_MIN = PLO_OPEN.UTG.t; // villain 3-bets about the top 15% of hands
+  var RANGE_HANDS = 150, RANGE_RUNS = 40;
   function interesting(h, flop) {
     var k = catOf(bestPlo(h, flop)), fd = flushDraw(h, flop), so = straightOuts(h, flop, h.concat(flop)).length;
     return k >= 2 || (k === 1 && (fd || so >= 4)) || (fd && so >= 4) || so >= 8;
   }
+  function rangeClass(h, flop) { var k = catOf(bestPlo(h, flop)); return k >= 2 ? 0 : k === 1 ? 1 : 2; }
+  // Sample villain hands that 3-bet preflop and shove this flop
+  function sampleRange(hero, flop, n) {
+    var rest = unseen(hero.concat(flop)), out = [];
+    for (var k = 0; k < n * 400 && out.length < n; k++) {
+      var h = shuffle(rest.slice()).slice(0, 4);
+      if (ploScore(h).total >= VIL_3B_MIN && interesting(h, flop)) out.push(h);
+    }
+    return out;
+  }
+  // Monte Carlo equity against the sampled range: random turn and river per villain hand
+  function rangeEquity(hero, flop, range) {
+    var score = 0, n = 0, byClass = [[0, 0], [0, 0], [0, 0]];
+    range.forEach(function (vil) {
+      var rest = unseen(hero.concat(vil, flop)), cls = rangeClass(vil, flop), s = 0;
+      for (var r = 0; r < RANGE_RUNS; r++) {
+        var i = Math.floor(Math.random() * rest.length), j = Math.floor(Math.random() * (rest.length - 1));
+        if (j >= i) j++;
+        var b = flop.concat([rest[i], rest[j]]), h = bestPlo(hero, b), v = bestPlo(vil, b);
+        s += h > v ? 1 : h === v ? 0.5 : 0;
+      }
+      score += s; n += RANGE_RUNS; byClass[cls][0] += s; byClass[cls][1] += RANGE_RUNS;
+    });
+    return { eq: score / n, byClass: byClass, size: range.length };
+  }
   function newPloCommit() {
     var want = Math.random() < 0.5, sizes = pick(PLO_3B), pot = 2 * sizes.tb + 1.5, stack = 40 - sizes.tb;
     var need = stack / (pot + 2 * stack), tries = 0, best = null;
-    for (var k = 0; k < 4000 && tries < 6; k++) {
-      var deck = shuffle(unseen([])), hero = deck.slice(0, 4), vil = deck.slice(4, 8), flop = deck.slice(8, 11);
-      if (ploScore(hero).total < 15.5 || ploScore(vil).total < 15.5) continue;
-      if (!interesting(hero, flop) || !interesting(vil, flop)) continue;
+    for (var k = 0; k < 4000 && tries < 4; k++) {
+      var deck = shuffle(unseen([])), hero = deck.slice(0, 4), flop = deck.slice(4, 7);
+      if (ploScore(hero).total < 15.5 || !interesting(hero, flop)) continue;
+      var range = sampleRange(hero, flop, RANGE_HANDS);
+      if (range.length < RANGE_HANDS / 2) continue; // villain rarely shoves this flop
       tries++;
-      var eq = ploEquity(hero, vil, flop);
-      best = { hero: sortHand(hero), vil: sortHand(vil), flop: sortHand(flop), eq: eq };
-      if ((eq >= need) === want) break;
+      var re = rangeEquity(hero, flop, range);
+      best = { hero: sortHand(hero), flop: sortHand(flop), vil: sortHand(range[0]), re: re };
+      if ((re.eq >= need) === want) break;
     }
-    q = { type: "plocommit", hero: best.hero, vil: best.vil, board: best.flop, eq: best.eq, pot: pot, bet: stack, need: need, sizes: sizes,
+    var eqHand = ploEquity(best.hero, best.vil, best.flop);
+    q = { type: "plocommit", hero: best.hero, vil: best.vil, board: best.flop, eq: best.re.eq, eqHand: eqHand, range: best.re,
+          pot: pot, bet: stack, need: need, sizes: sizes,
           heroDesc: describePlo(best.hero, best.flop), vilDesc: describePlo(best.vil, best.flop),
-          close: Math.abs(best.eq - need) < 0.02, correct: best.eq >= need ? 0 : 1 };
+          close: Math.abs(best.re.eq - need) < 0.02, correct: best.re.eq >= need ? 0 : 1 };
     $("table").innerHTML =
       '<div class="eyebrow">PLO · 3-bet pot · flop · SPR ' + (stack / pot).toFixed(1) + "</div>" +
-      '<div class="who">Villain · face-up</div><div class="cards">' + q.vil.map(function (c) { return cardHTML(c); }).join("") + "</div>" +
+      '<div class="who">Villain · cards hidden</div><div class="cards">' + [0, 1, 2, 3].map(function () { return '<div class="card back"></div>'; }).join("") + "</div>" +
       '<div class="cards">' + q.board.map(function (c) { return cardHTML(c); }).join("") + "</div>" +
       '<div class="potline"><span class="chip">Pot ' + bb(pot) + '</span><span class="chip">All-in ' + bb(stack) + "</span></div>" +
       '<div class="cards">' + q.hero.map(function (c) { return cardHTML(c, "big"); }).join("") + "</div>" +
-      '<p class="prompt">Villain shoves. You have ' + q.heroDesc + ". Call or fold?</p>";
+      '<p class="prompt">Villain 3-bet preflop (about the top 15% of hands) and shoves this flop. They shove two pair or better, a pair with a draw, or a big draw. You have ' +
+      q.heroDesc + ". Call or fold?</p>";
     setAnswers([{ label: "Call", key: "C" }, { label: "Fold", key: "F" }]);
   }
   function explainPloCommit(ok) {
     var verdict = q.close ? '<p class="verdict close">' + (ok ? "Fine" : "Close") + " · roughly break-even</p>"
       : '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Correct" : "Not quite") + " · " + (q.correct === 0 ? "call" : "fold") + "</p>";
     var note = q.eq >= 0.3 && q.eq < 0.5 ? "Even as the underdog you have enough. At SPR about 1, a pair plus a draw usually is."
-      : q.eq < 0.25 ? "You're drawing thin. This is the rare flop fold in a 3-bet pot."
-      : q.eq >= 0.5 ? "You're ahead. Never fold here, and with this hand you should usually be the one shoving." : "";
+      : q.eq < 0.25 ? "You're drawing thin against this range. This is the rare flop fold in a 3-bet pot."
+      : q.eq >= 0.5 ? "You're ahead of the range. Never fold here, and with this hand you should usually be the one shoving." : "";
+    var names = ["Two pair or better", "Pair + draw", "Draw only"], bc = q.range.byClass, total = q.range.size * RANGE_RUNS;
+    var rows = names.map(function (nm, i) {
+      if (!bc[i][1]) return "";
+      return "<tr><td>" + nm + "</td><td>" + pct(bc[i][1] / total, 0) + "</td><td>" + pct(bc[i][0] / bc[i][1], 0) + "</td></tr>";
+    }).join("");
+    var split = (q.eqHand >= q.need) !== (q.eq >= q.need)
+      ? "<p>Against this exact hand the other choice would have won, but you can't see their cards when you decide. Over many hands the range is what counts.</p>" : "";
     return verdict +
-      "<p>Villain has " + q.vilDesc + ". You need <b>" + pct(q.need) + "</b> equity and you have <b>" + pct(q.eq) + "</b>.</p>" +
+      "<p>You need <b>" + pct(q.need) + "</b> equity. Against villain's shoving range you have about <b>" + pct(q.eq) + "</b>.</p>" +
+      '<p class="who">Villain had</p><div class="cards left">' + q.vil.map(function (c) { return cardHTML(c); }).join("") + "</div>" +
+      "<p>That's " + q.vilDesc + ". Against this exact hand you have <b>" + pct(q.eqHand) + "</b>.</p>" + split +
+      "<table class=\"rangetab\"><tr><th>Their range</th><th>Share</th><th>Your equity</th></tr>" + rows + "</table>" +
       '<div class="math">Open ' + q.sizes.open + "bb, 3-bet " + q.sizes.tb + "bb, call\n" +
       "Need = " + q.bet + " ÷ (" + q.pot + " + " + q.bet + " + " + q.bet + ")\n     = " + pct(q.need) + "\n" +
-      "Have = " + pct(q.eq) + " (all 990 runouts)</div>" +
+      "Have = " + pct(q.eq) + " vs range\n     = " + pct(q.eqHand) + " vs " + handText(q.vil) + "</div>" +
       (note ? "<p>" + note + "</p>" : "");
   }
 

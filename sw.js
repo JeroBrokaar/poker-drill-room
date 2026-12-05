@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached on install; Google Fonts are cached the first time they load.
 // Bump VERSION whenever index.html or icons change so phones pick up the new files.
-const VERSION = "drill-room-v2";
+const VERSION = "drill-room-v3";
 const SHELL = [
   "./",
   "./index.html",
